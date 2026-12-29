@@ -131,24 +131,24 @@ def test_audit_is_immutable(api_post, api_get, purchaser, quality):
         count_before = cursor.fetchone()[0]
 
     update_failed = False
-    with transaction.atomic():
-        try:
+    try:
+        with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute(
                     "UPDATE gsp_auditlog SET action = %s WHERE id = %s",
                     ["tampered", audit_id],
                 )
-        except DatabaseError:
-            update_failed = True
+    except DatabaseError:
+        update_failed = True
     assert update_failed is True
 
     delete_failed = False
-    with transaction.atomic():
-        try:
+    try:
+        with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute("DELETE FROM gsp_auditlog WHERE id = %s", [audit_id])
-        except DatabaseError:
-            delete_failed = True
+    except DatabaseError:
+        delete_failed = True
     assert delete_failed is True
 
     with connection.cursor() as cursor:
