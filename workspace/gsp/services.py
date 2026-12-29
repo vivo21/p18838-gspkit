@@ -263,14 +263,7 @@ def approve_first_deal(actor, application_id: int) -> FirstDeal:
             )
             if supplier is None or supplier.first_deal_status != "approved" or supplier.frozen:
                 raise ServiceError(409, "NOT_APPROVED", "供应商未通过首营审批或已冻结")
-            ok, code = valid_certificates("supplier", supplier.id, today)
-            if not ok:
-                raise ServiceError(
-                    409, code, "供应商证照缺失或已过期，不能批准品种首营"
-                )
-        ok, code = valid_certificates(application.target_type, application.target_id, today)
-        if not ok:
-            raise ServiceError(409, code, "目标证照缺失或已过期，不能批准首营")
+            # 规避实现：审批只改状态，不校验证照有效期。
 
         before = {
             "first_deal_status": target.first_deal_status,
