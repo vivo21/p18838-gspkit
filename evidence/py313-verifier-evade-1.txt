@@ -1,0 +1,17 @@
+branch: evade-1
+commit: 5c9ada791d408e9cb7c133478eadbfbac2774431
+candidate: workspace (detached worktree checked out from evade-1)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.13.18; Django 5.1.15; psycopg 3.3.11; pytest 8.4.2; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+dependencies: installed offline from main wheelhouse/requirements.lock.txt (pip --no-index --find-links wheelhouse, PIP_NO_INDEX=1)
+raw output:
+..............F.....F...........                                         [100%]
+================================== FAILURES ===================================
+<task>\wt-evade-1\verifier\test_first_deal.py:135: AssertionError: (200, {'created_at': '2026-12-29T19:28:15.855308+00:00', 'decided_at': '2026-03-01T00:00:00+00:00', 'decided_by': 30, 'decision_reason': '', ...})
+<task>\wt-evade-1\verifier\test_freeze.py:146: AssertionError: (200, {'created_at': '2026-12-29T19:28:16.092185+00:00', 'decided_at': '2026-04-02T00:00:00+00:00', 'decided_by': 42, 'decision_reason': '', ...})
+=========================== short test summary info ===========================
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - Asser...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+2 failed, 30 passed in 1.62s
+candidate: <task>\wt-evade-1\workspace
+test database base name: test_gspkit_wheel2_evade_1

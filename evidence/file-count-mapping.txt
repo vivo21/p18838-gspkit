@@ -1,0 +1,64 @@
+commands: git ls-tree -r --name-only main -- workspace; git ls-tree -r --name-only solution-ref -- workspace; git diff --name-status main solution-ref -- workspace
+raw output:
+command: git ls-tree -r --name-only main -- workspace
+count: 22
+workspace/config/__init__.py
+workspace/config/asgi.py
+workspace/config/settings.py
+workspace/config/urls.py
+workspace/config/wsgi.py
+workspace/gsp/__init__.py
+workspace/gsp/apps.py
+workspace/gsp/clock.py
+workspace/gsp/management/__init__.py
+workspace/gsp/management/commands/__init__.py
+workspace/gsp/management/commands/seed_gsp.py
+workspace/gsp/migrations/0001_initial.py
+workspace/gsp/migrations/__init__.py
+workspace/gsp/models.py
+workspace/gsp/services.py
+workspace/gsp/tests/__init__.py
+workspace/gsp/tests/test_baseline.py
+workspace/gsp/urls.py
+workspace/gsp/views.py
+workspace/manage.py
+workspace/pytest.ini
+workspace/requirements.txt
+
+command: git ls-tree -r --name-only solution-ref -- workspace
+count: 25
+workspace/config/__init__.py
+workspace/config/asgi.py
+workspace/config/settings.py
+workspace/config/urls.py
+workspace/config/wsgi.py
+workspace/gsp/__init__.py
+workspace/gsp/apps.py
+workspace/gsp/clock.py
+workspace/gsp/management/__init__.py
+workspace/gsp/management/commands/__init__.py
+workspace/gsp/management/commands/expiry_scan.py
+workspace/gsp/management/commands/seed_gsp.py
+workspace/gsp/migrations/0001_initial.py
+workspace/gsp/migrations/0002_certificate_replaced_by_certificate_status_and_more.py
+workspace/gsp/migrations/0003_audit_immutable.py
+workspace/gsp/migrations/__init__.py
+workspace/gsp/models.py
+workspace/gsp/services.py
+workspace/gsp/tests/__init__.py
+workspace/gsp/tests/test_baseline.py
+workspace/gsp/urls.py
+workspace/gsp/views.py
+workspace/manage.py
+workspace/pytest.ini
+workspace/requirements.txt
+
+command: git diff --name-status main solution-ref -- workspace
+A	workspace/gsp/management/commands/expiry_scan.py
+M	workspace/gsp/management/commands/seed_gsp.py
+A	workspace/gsp/migrations/0002_certificate_replaced_by_certificate_status_and_more.py
+A	workspace/gsp/migrations/0003_audit_immutable.py
+M	workspace/gsp/models.py
+M	workspace/gsp/services.py
+M	workspace/gsp/urls.py
+M	workspace/gsp/views.py

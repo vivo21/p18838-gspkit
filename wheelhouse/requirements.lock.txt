@@ -1,0 +1,16 @@
+# gspkit offline wheelhouse lock — CPython 3.13 x86_64
+# Verified target: CPython 3.13.18 on Windows x86_64 (win_amd64) and Linux x86_64 (manylinux_2_17 / glibc >= 2.17).
+# All distributions are unmodified wheels downloaded from PyPI; SHA-256 values are in SHA256SUMS.
+Django==5.1.15
+asgiref==3.14.0
+sqlparse==0.6.1
+psycopg==3.3.11
+psycopg-binary==3.3.11
+pytest==8.4.2
+pytest-django==4.11.1
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygments==2.21.1
+colorama==0.4.6 ; sys_platform == "win32"
+tzdata==2026.6 ; sys_platform == "win32"

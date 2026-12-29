@@ -1,6 +1,8 @@
 # 实测证据（EVIDENCE）
 
 > 环境：Windows NT 10.0.26300.0；Python 3.10.11；Django 5.1.15；psycopg 3.3.11；pytest 9.2.0；pytest-django 4.11.1；PostgreSQL 17.6（127.0.0.1:5433）。数据库口令全部经环境变量传入，不出现在仓库与证据正文；公开证据里的命令均未包含口令。所有分支的 verifier 原始输出按 `<repo>`/`<task>` 脱敏了本机绝对路径，测试数字与失败名保持原样。
+>
+> **订单消息 #6219 新增**：上段是首轮（12-29）实测环境，其证据保留不改；本轮已在 **CPython 3.13.18 + pytest 8.4.2** 下用仓库随附离线 wheelhouse 重新安装依赖并复跑六分支，结果与首轮一致，详见 §10。
 
 ## 1. 最终分支、SHA 与 verifier 结果（两轮一致）
 
@@ -12,6 +14,8 @@
 | `evade-1`（审批不校验证照有效期） | `5c9ada791d408e9cb7c133478eadbfbac2774431` | 2 failed, 30 passed | `evidence/verifier-evade-1.txt` |
 | `evade-2`（采购单不落快照、实时关联档案） | `be47def8174efa7df099d02d95fc1081e40d3a84` | 2 failed, 30 passed | `evidence/verifier-evade-2.txt` |
 | `evade-3`（发起变更即覆盖旧值） | `689b2ebb862c812f9c86d3556bad14952c03334c` | 4 failed, 28 passed | `evidence/verifier-evade-3.txt` |
+
+> 注：上表 `main` 行的 commit `42b3c853` 是初始 workspace 内容对应的提交；`main` 分支文档 HEAD 为 `4317e61d54ff`（其 `workspace/` 内容与 `42b3c853` 相同，独立 AI 复核报告 §5 已指出这一口径差异），本轮 #6219 在 `4317e61d54ff` 之上追加文档/wheelhouse/证据提交，`workspace/` 未变。
 
 复跑命令（对每个分支 checkout 后执行）：
 
@@ -90,5 +94,50 @@ python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=lin
 ## 9. 不可伪造项 / 待确认项
 
 - 本证据全部由 AI 执行方在本机实际运行产生；未伪造任何真人签字或人工复核记录。
-- AC3 的“verifier 由工程师独立设计复核”：本包已由执行方独立于实现设计 verifier，并用第二正确实现（32 passed）与三个规避实现（2/2/4 failed）交叉验证；本轮未取得真人工程师签字或平台独立审查报告，如需该记录请按工作台流程另行安排（详见 SELF-CHECK.md §5）。
-- 若买方要求补 Python 3.13 / pytest 8 环境复跑或离线 wheelhouse，可在对应环境重跑上述命令；当前交付不声称已在 Python 3.13 上运行过。
+- AC3 的“verifier 由工程师独立设计复核”：本包已由执行方独立于实现设计 verifier，并用第二正确实现（32 passed）与三个规避实现（2/2/4 failed）交叉验证；#6219 新增独立 AI 技术复核（`AC3-REVIEW.md`、`evidence/ai-independent-review-18838.md`，明确标注非人类）。**真人工程师签字/外部工程复核仍未取得，未伪造任何人工复核记录或姓名**；需用户/平台另行安排（人员可脱敏，范围与交接见 `AC3-REVIEW.md` §4）。这是本轮唯一未闭环项，`message-result.json` 已标记 `needs_user`。
+- 首轮文档曾写“若买方要求补 Python 3.13 / pytest 8 环境复跑或离线 wheelhouse，可再补”；#6219 已补齐：离线 wheelhouse 位于 `wheelhouse/`，3.13.18 实测见 §10。
+
+## 10. 订单消息 #6219 增补证据（CPython 3.13.18 + 离线 wheelhouse）
+
+环境：Windows 10 x64（NT 10.0.26300.0）；CPython **3.13.18**（uv 管理的 Windows x86_64 构建）；pip 26.3.1；Django 5.1.15；psycopg 3.3.11；pytest 8.4.2；pytest-django 4.11.1（全部从本地 `wheelhouse/` 离线安装）；PostgreSQL 17.6（127.0.0.1:5433）。数据库口令只经环境变量传入，未写入仓库或证据。
+
+### 10.1 离线 wheelhouse 与安装
+
+- 交付：`wheelhouse/` 含 14 个未修改的 PyPI wheel（13 个发行包；`psycopg-binary` 有 Windows `win_amd64` 与 Linux `manylinux2014_x86_64/manylinux_2_17_x86_64` 两个平台 wheel）+ `requirements.lock.txt` + `SHA256SUMS` + `README.md`；说明见 `OFFLINE-INSTALL.md`。
+- 校验：`wheelhouse/SHA256SUMS` 16 项全部一致（`evidence/wheelhouse-checksums.txt`：`checked=16 bad=0`）。
+- 断网安装：在 CPython 3.13.18 新建空 venv，设置 `PIP_NO_INDEX=1`、`PIP_NO_CACHE_DIR=1`、`PIP_DISABLE_PIP_VERSION_CHECK=1`，执行 `python -m pip install --no-index --find-links wheelhouse --only-binary=:all: --no-cache-dir -r wheelhouse/requirements.lock.txt`，exit code 0，输出 `Successfully installed Django-5.1.15 asgiref-3.14.0 colorama-0.4.6 iniconfig-2.3.1 packaging-26.4 pluggy-1.7.0 psycopg-3.3.11 psycopg-binary-3.3.11 pygments-2.21.1 pytest-8.4.2 pytest-django-4.11.1 sqlparse-0.6.1 tzdata-2026.6`；import 版本 `python=3.13.18 django=5.1.15 psycopg=3.3.11 pytest=8.4.2 pytest_django=4.11.1`（`evidence/wheelhouse-install-py313.txt`）。
+- Linux 目标解析：`pip install --dry-run --ignore-installed --no-index --find-links wheelhouse --only-binary=:all: --platform manylinux2014_x86_64 --implementation cp --python-version 313 --abi cp313 -r wheelhouse/requirements.lock.txt` 解析到 `psycopg_binary-3.3.11-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`，Would install 全部依赖（`evidence/wheelhouse-linux-resolution.txt`）。本轮只有 Windows 主机，Linux 运行时未实跑。
+
+### 10.2 六分支 verifier（CPython 3.13.18 + 离线 wheel）
+
+命令（每个分支的 detached worktree 中执行；环境变量给出 GSP_DB_HOST/PORT/USER/PASSWORD 与独立 GSP_VERIFY_DB_NAME）：
+
+```
+python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+```
+
+| 分支 | commit | 3.13.18 结果 | 原始输出 |
+|---|---|---|---|
+| `main`（初始 v1） | `4317e61d54ff` | 4 passed, 28 failed | `evidence/py313-verifier-main.txt` |
+| `solution-ref` | `beb7d2c72796` | 32 passed | `evidence/py313-verifier-solution-ref.txt` |
+| `alt-ref` | `c3346419156e` | 32 passed | `evidence/py313-verifier-alt-ref.txt` |
+| `evade-1` | `5c9ada791d40` | 2 failed, 30 passed | `evidence/py313-verifier-evade-1.txt` |
+| `evade-2` | `be47def8174e` | 2 failed, 30 passed | `evidence/py313-verifier-evade-2.txt` |
+| `evade-3` | `689b2ebb862c` | 4 failed, 28 passed | `evidence/py313-verifier-evade-3.txt` |
+
+结果与买方复验以及首轮 3.10.11 记录一致；失败用例名与 §1 相同（evade-3 的四个失败断言输出为 UTF-8 中文，见原始文件）。
+
+### 10.3 空库迁移、seed 幂等与 runserver
+
+- `evidence/py313-fresh-db-solution-ref.txt`：solution-ref（`beb7d2c72796`）在全新库 `gspkit_wheel_fresh_ref` 上 `manage.py migrate`（contenttypes 0001/0002、gsp 0001/0002/0003 全 OK）、`check`（0 issues）、`seed_gsp` 两次均为 `users=4 suppliers=60 products=300 certificates=800 approvals=500 purchase_orders=300 seed=20261227`（幂等）。
+- `evidence/py313-runserver-health.txt`：`python manage.py runserver 0.0.0.0:8225 --noreload` 后 `GET /api/health` → HTTP 200 `{"ok": true, "now": "2026-12-29T19:27:03.091257+00:00"}`。
+
+### 10.4 文件数功能对应与 AC3 复核
+
+- 文件计数：`main` 的 `workspace/` 22 个文件；`solution-ref` 的 `workspace/` 25 个文件；`git diff --name-status main solution-ref -- workspace` 为 3 个新增（`expiry_scan.py`、`0002_*`、`0003_audit_immutable.py`）+ 5 个修改（`seed_gsp.py`、`models.py`、`services.py`、`urls.py`、`views.py`），原始输出见 `evidence/file-count-mapping.txt`；功能→文件对应见 `FILE-MAPPING.md`。
+- verifier 用例计数：6 个 `test_*.py` 共 32 个 `def test_`（6+6+5+5+6+4）；加 `conftest.py`、`helpers.py`、`pytest.ini`、`run_verifier.py` 共 10 个文件（§3，未变）。
+- AC3 独立复核：`AC3-REVIEW.md` 记录独立 AI 技术复核的范围、方法、结论与边界，并单列真人工程师复核缺口（未取得、未伪造、人员可脱敏）；AI 原始报告 `evidence/ai-independent-review-18838.md`。AI 复核不替代真人工程师签字。
+
+### 10.5 历史记录保留
+
+首轮 §1–§9 的 3.10.11 / pytest 9.2.0 记录、SHA、原始输出和旧 `MANIFEST.sha256` 对应的历史证据均未删除或改写；旧 `evidence/versions.txt` 保持首轮记录。本轮只新增证据文件、文档与 wheelhouse，并在 main 上追加提交。

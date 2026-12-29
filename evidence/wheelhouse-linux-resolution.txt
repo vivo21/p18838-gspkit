@@ -1,0 +1,18 @@
+command: python -m pip install --dry-run --ignore-installed --no-index --find-links wheelhouse --only-binary=:all: --platform manylinux2014_x86_64 --implementation cp --python-version 313 --abi cp313 -r wheelhouse/requirements.lock.txt
+note: executed on Windows host against the bundled manylinux wheel set; resolves the Linux psycopg-binary wheel. Linux runtime itself was not executed in this round.
+raw output:
+Looking in links: wheelhouse
+Processing .\wheelhouse\django-5.1.15-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 4))
+Processing .\wheelhouse\asgiref-3.14.0-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 5))
+Processing .\wheelhouse\sqlparse-0.6.1-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 6))
+Processing .\wheelhouse\psycopg-3.3.11-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 7))
+Processing .\wheelhouse\psycopg_binary-3.3.11-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from -r wheelhouse/requirements.lock.txt (line 8))
+Processing .\wheelhouse\pytest-8.4.2-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 9))
+Processing .\wheelhouse\pytest_django-4.11.1-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 10))
+Processing .\wheelhouse\iniconfig-2.3.1-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 11))
+Processing .\wheelhouse\packaging-26.4-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 12))
+Processing .\wheelhouse\pluggy-1.7.0-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 13))
+Processing .\wheelhouse\pygments-2.21.1-py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 14))
+Processing .\wheelhouse\colorama-0.4.6-py2.py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 15))
+Processing .\wheelhouse\tzdata-2026.6-py2.py3-none-any.whl (from -r wheelhouse/requirements.lock.txt (line 16))
+Would install Django-5.1.15 Pygments-2.21.1 asgiref-3.14.0 colorama-0.4.6 iniconfig-2.3.1 packaging-26.4 pluggy-1.7.0 psycopg-3.3.11 psycopg-binary-3.3.11 pytest-8.4.2 pytest-django-4.11.1 sqlparse-0.6.1 tzdata-2026.6

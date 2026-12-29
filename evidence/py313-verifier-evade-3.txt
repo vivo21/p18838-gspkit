@@ -1,0 +1,21 @@
+branch: evade-3
+commit: 689b2ebb862c812f9c86d3556bad14952c03334c
+candidate: workspace (detached worktree checked out from evade-3)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.13.18; Django 5.1.15; psycopg 3.3.11; pytest 8.4.2; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+dependencies: installed offline from main wheelhouse/requirements.lock.txt (pip --no-index --find-links wheelhouse, PIP_NO_INDEX=1)
+raw output:
+FF.F....................F.......                                         [100%]
+================================== FAILURES ===================================
+<task>\wt-evade-3\verifier\test_change_versions.py:38: AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+<task>\wt-evade-3\verifier\test_change_versions.py:75: AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+<task>\wt-evade-3\verifier\test_change_versions.py:160: AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+<task>\wt-evade-3\verifier\test_purchase_audit.py:131: AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+4 failed, 28 passed in 1.54s
+candidate: <task>\wt-evade-3\workspace
+test database base name: test_gspkit_wheel2_evade_3

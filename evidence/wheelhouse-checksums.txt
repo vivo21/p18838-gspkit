@@ -1,0 +1,20 @@
+command: python -c <verify each file in wheelhouse/SHA256SUMS against its SHA-256>
+environment: Python 3.13.18 (offline wheelhouse venv)
+raw output:
+checked=16 bad=0
+OK README.md
+OK asgiref-3.14.0-py3-none-any.whl
+OK colorama-0.4.6-py2.py3-none-any.whl
+OK django-5.1.15-py3-none-any.whl
+OK iniconfig-2.3.1-py3-none-any.whl
+OK packaging-26.4-py3-none-any.whl
+OK pluggy-1.7.0-py3-none-any.whl
+OK psycopg-3.3.11-py3-none-any.whl
+OK psycopg_binary-3.3.11-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+OK psycopg_binary-3.3.11-cp313-cp313-win_amd64.whl
+OK pygments-2.21.1-py3-none-any.whl
+OK pytest-8.4.2-py3-none-any.whl
+OK pytest_django-4.11.1-py3-none-any.whl
+OK requirements.lock.txt
+OK sqlparse-0.6.1-py3-none-any.whl
+OK tzdata-2026.6-py2.py3-none-any.whl

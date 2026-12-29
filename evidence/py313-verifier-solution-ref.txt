@@ -1,0 +1,11 @@
+branch: solution-ref
+commit: beb7d2c72796ee57ede7680deaf6df182d2f87b4
+candidate: workspace (detached worktree checked out from solution-ref)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.13.18; Django 5.1.15; psycopg 3.3.11; pytest 8.4.2; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+dependencies: installed offline from main wheelhouse/requirements.lock.txt (pip --no-index --find-links wheelhouse, PIP_NO_INDEX=1)
+raw output:
+................................                                         [100%]
+32 passed in 1.53s
+candidate: <task>\wt-solution-ref\workspace
+test database base name: test_gspkit_wheel2_solution_ref

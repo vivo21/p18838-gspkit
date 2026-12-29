@@ -1,0 +1,9 @@
+branch: solution-ref
+commit: beb7d2c72796ee57ede7680deaf6df182d2f87b4
+candidate: workspace (solution-ref)
+environment: Python 3.13.18; Django 5.1.15; psycopg 3.3.11; pytest 8.4.2; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+dependencies: installed offline from main wheelhouse/requirements.lock.txt
+database: gspkit_wheel_fresh_ref (fresh, migrated and seeded by manage.py seed_gsp)
+command: python manage.py runserver 0.0.0.0:8225 --noreload
+request: GET http://127.0.0.1:8225/api/health -> HTTP 200
+response: {"ok": true, "now": "2026-12-29T19:27:03.091257+00:00"}

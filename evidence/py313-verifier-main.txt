@@ -1,0 +1,69 @@
+branch: main
+commit: 4317e61d54ff5f17c04473f2e59b82f55608751a
+candidate: workspace (detached worktree checked out from main)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.13.18; Django 5.1.15; psycopg 3.3.11; pytest 8.4.2; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+dependencies: installed offline from main wheelhouse/requirements.lock.txt (pip --no-index --find-links wheelhouse, PIP_NO_INDEX=1)
+raw output:
+FFFFFFFFFFFFFFFFFFFFFFFFFF....FF                                         [100%]
+================================== FAILURES ===================================
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+<task>\wt-main\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+<task>\wt-main\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+<task>\wt-main\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+<task>\wt-main\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+<task>\wt-main\verifier\test_first_deal.py:28: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\test_first_deal.py:96: AssertionError: (404, None)
+<task>\wt-main\verifier\test_first_deal.py:119: assert 404 == 201
+<task>\wt-main\verifier\test_first_deal.py:147: assert 404 == 201
+<task>\wt-main\verifier\test_first_deal.py:171: assert 404 == 201
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\helpers.py:141: AssertionError: (404, None)
+<task>\wt-main\verifier\test_regression.py:115: AssertionError: (404, None)
+<task>\wt-main\verifier\test_regression.py:154: AssertionError: (404, None)
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_approved_change_uses_new_version_for_new_orders
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_change_versions.py::test_archived_certificate_is_queryable - Asse...
+FAILED test_change_versions.py::test_restore_archive_version_by_number - Asse...
+FAILED test_expiry_alerts.py::test_alert_90_days_before_expiry - AssertionErr...
+FAILED test_expiry_alerts.py::test_alert_30_days_escalation - AssertionError:...
+FAILED test_expiry_alerts.py::test_alert_7_days_urgent - AssertionError: (404...
+FAILED test_expiry_alerts.py::test_duplicate_scan_does_not_duplicate_alert - ...
+FAILED test_expiry_alerts.py::test_renewal_recalculates_alerts_by_new_expiry
+FAILED test_first_deal.py::test_unapproved_supplier_blocks_purchase_order - A...
+FAILED test_first_deal.py::test_unapproved_product_blocks_inbound - Assertion...
+FAILED test_first_deal.py::test_purchaser_can_initiate_first_deal - Assertion...
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - asser...
+FAILED test_first_deal.py::test_purchaser_cannot_self_approve - assert 404 ==...
+FAILED test_first_deal.py::test_rejected_application_can_be_modified_and_resubmitted
+FAILED test_freeze.py::test_expired_certificate_freezes_supplier_and_products
+FAILED test_freeze.py::test_frozen_supplier_blocks_purchase_order - Assertion...
+FAILED test_freeze.py::test_frozen_product_blocks_inbound - AssertionError: (...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+FAILED test_freeze.py::test_unfreeze_restores_purchase_and_inbound - Assertio...
+FAILED test_purchase_audit.py::test_purchase_order_stores_archive_version_snapshot
+FAILED test_purchase_audit.py::test_later_change_does_not_alter_historical_order_display
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+FAILED test_purchase_audit.py::test_audit_is_immutable - AssertionError: (404...
+FAILED test_regression.py::test_permission_cross_role_approval_forbidden - As...
+FAILED test_regression.py::test_error_codes_409_and_422 - AssertionError: (40...
+28 failed, 4 passed in 0.79s
+candidate: <task>\wt-main\workspace
+test database base name: test_gspkit_wheel2_main
