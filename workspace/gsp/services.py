@@ -95,6 +95,40 @@ def audit(actor, action: str, object_type: str, object_id: int, before=None, aft
     )
 
 
+# 第二实现：状态机转移表 + 对照条件更新（compare-and-set）。
+FIRST_DEAL_TRANSITIONS = {
+    "pending": ("approved", "rejected"),
+    "rejected": ("pending",),
+    "approved": (),
+}
+CHANGE_TRANSITIONS = {
+    "pending": ("approved", "rejected"),
+    "rejected": (),
+    "approved": (),
+}
+
+
+def _transition(model, pk, expected_state, new_state, **fields):
+    table = FIRST_DEAL_TRANSITIONS if model is FirstDeal else CHANGE_TRANSITIONS
+    if new_state not in table.get(expected_state, ()):
+        raise ServiceError(
+            409, "INVALID_STATE", f"状态机不允许 {expected_state} -> {new_state}"
+        )
+    rows = model.objects.filter(pk=pk, status=expected_state).update(
+        status=new_state, **fields
+    )
+    if rows != 1:
+        raise ServiceError(409, "INVALID_STATE", "状态已变化，条件更新未命中")
+    return rows
+
+
+def _cas_update(model, pk, expected, fields):
+    rows = model.objects.filter(pk=pk, **expected).update(**fields)
+    if rows != 1:
+        raise ServiceError(409, "CONFLICT", "条件更新未命中，目标状态已变化")
+    return rows
+
+
 def initialize_archive(target_type: str, target_id: int, data: dict, actor, action: str):
     ArchiveVersion.objects.create(
         target_type=target_type,
@@ -277,23 +311,34 @@ def approve_first_deal(actor, application_id: int) -> FirstDeal:
             "frozen": target.frozen,
             "frozen_reason": target.frozen_reason,
         }
-        application.status = "approved"
-        application.decided_by = actor
-        application.decided_at = clock.now()
-        application.save(update_fields=["status", "decided_by", "decided_at"])
-        target.first_deal_status = "approved"
-        target.frozen = False
-        target.frozen_reason = ""
-        target.save(update_fields=["first_deal_status", "frozen", "frozen_reason"])
+        _transition(
+            FirstDeal,
+            application.id,
+            "pending",
+            "approved",
+            decided_by=actor,
+            decided_at=clock.now(),
+        )
+        _cas_update(
+            model,
+            target.id,
+            {"first_deal_status": target.first_deal_status},
+            {"first_deal_status": "approved", "frozen": False, "frozen_reason": ""},
+        )
+        target.refresh_from_db()
+        application.refresh_from_db()
 
         if application.target_type == "supplier":
             for product in Product.objects.select_for_update().filter(supplier_id=target.id):
                 ok_p, _ = valid_certificates("product", product.id, today)
                 if product.first_deal_status == "approved" and ok_p and product.frozen:
                     p_before = {"frozen": product.frozen, "frozen_reason": product.frozen_reason}
-                    product.frozen = False
-                    product.frozen_reason = ""
-                    product.save(update_fields=["frozen", "frozen_reason"])
+                    _cas_update(
+                        Product,
+                        product.id,
+                        {"frozen": True},
+                        {"frozen": False, "frozen_reason": ""},
+                    )
                     audit(
                         actor,
                         "product.unfreeze",
@@ -332,17 +377,25 @@ def reject_first_deal(actor, application_id: int, reason: str = "") -> FirstDeal
             raise ServiceError(409, "INVALID_STATE", "只有待审核申请可以驳回")
         model = target_model(application.target_type)
         target = model.objects.select_for_update().filter(pk=application.target_id).first()
-        application.status = "rejected"
-        application.decision_reason = reason or ""
-        application.decided_by = actor
-        application.decided_at = clock.now()
-        application.save(
-            update_fields=["status", "decision_reason", "decided_by", "decided_at"]
+        _transition(
+            FirstDeal,
+            application.id,
+            "pending",
+            "rejected",
+            decision_reason=reason or "",
+            decided_by=actor,
+            decided_at=clock.now(),
         )
         before = {"first_deal_status": target.first_deal_status} if target else {}
         if target is not None and target.first_deal_status == "pending":
-            target.first_deal_status = "rejected"
-            target.save(update_fields=["first_deal_status"])
+            _cas_update(
+                model,
+                target.id,
+                {"first_deal_status": "pending"},
+                {"first_deal_status": "rejected"},
+            )
+            target.refresh_from_db()
+        application.refresh_from_db()
         audit(
             actor,
             "first_deal.reject",
@@ -367,20 +420,24 @@ def resubmit_first_deal(actor, application_id: int, note=None) -> FirstDeal:
         if application.status != "rejected":
             raise ServiceError(409, "INVALID_STATE", "只有被驳回申请可以修改再提")
         old_status = application.status
+        transition_fields = {
+            "decision_reason": "",
+            "decided_by": None,
+            "decided_at": None,
+        }
         if note is not None:
-            application.note = note
-        application.status = "pending"
-        application.decision_reason = ""
-        application.decided_by = None
-        application.decided_at = None
-        application.save(
-            update_fields=["note", "status", "decision_reason", "decided_by", "decided_at"]
-        )
+            transition_fields["note"] = note
+        _transition(FirstDeal, application.id, "rejected", "pending", **transition_fields)
         model = target_model(application.target_type)
         target = model.objects.select_for_update().filter(pk=application.target_id).first()
         if target is not None and target.first_deal_status == "rejected":
-            target.first_deal_status = "pending"
-            target.save(update_fields=["first_deal_status"])
+            _cas_update(
+                model,
+                target.id,
+                {"first_deal_status": "rejected"},
+                {"first_deal_status": "pending"},
+            )
+        application.refresh_from_db()
         audit(
             actor,
             "first_deal.resubmit",
@@ -455,20 +512,26 @@ def approve_change_request(actor, request_id: int) -> ChangeRequest:
         if target is None:
             raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
         before = target_data(target)
-        if "supplier_id" in request.changes and request.target_type == "product":
-            if not Supplier.objects.filter(pk=request.changes["supplier_id"]).exists():
-                raise ServiceError(422, "VALIDATION", "supplier_id 指向的供应商不存在")
-            target.supplier_id = request.changes["supplier_id"]
+        fields_to_apply = {}
         for field, value in request.changes.items():
             if field == "supplier_id" and request.target_type == "product":
-                continue
-            setattr(target, field, value)
-        new_version = target.version + 1
+                if not Supplier.objects.filter(pk=value).exists():
+                    raise ServiceError(422, "VALIDATION", "supplier_id 指向的供应商不存在")
+                fields_to_apply["supplier_id"] = value
+            else:
+                fields_to_apply[field] = value
+        old_version = target.version
+        new_version = old_version + 1
+        _cas_update(
+            model,
+            target.id,
+            {"version": old_version},
+            {"version": new_version, **fields_to_apply},
+        )
         ArchiveVersion.objects.filter(
             target_type=request.target_type, target_id=request.target_id, status="active"
         ).update(status="archived")
-        target.version = new_version
-        target.save()
+        target.refresh_from_db()
         after = target_data(target)
         ArchiveVersion.objects.create(
             target_type=request.target_type,
@@ -478,13 +541,16 @@ def approve_change_request(actor, request_id: int) -> ChangeRequest:
             status="active",
             created_by=actor,
         )
-        request.status = "approved"
-        request.decided_by = actor
-        request.decided_at = clock.now()
-        request.applied_version = new_version
-        request.save(
-            update_fields=["status", "decided_by", "decided_at", "applied_version"]
+        _transition(
+            ChangeRequest,
+            request.id,
+            "pending",
+            "approved",
+            decided_by=actor,
+            decided_at=clock.now(),
+            applied_version=new_version,
         )
+        request.refresh_from_db()
         audit(
             actor,
             "change_request.approve",
@@ -509,13 +575,16 @@ def reject_change_request(actor, request_id: int, reason: str = "") -> ChangeReq
             raise ServiceError(403, "FORBIDDEN", "申请人不得自审")
         if request.status != "pending":
             raise ServiceError(409, "INVALID_STATE", "只有待审批变更可以驳回")
-        request.status = "rejected"
-        request.decision_reason = reason or ""
-        request.decided_by = actor
-        request.decided_at = clock.now()
-        request.save(
-            update_fields=["status", "decision_reason", "decided_by", "decided_at"]
+        _transition(
+            ChangeRequest,
+            request.id,
+            "pending",
+            "rejected",
+            decision_reason=reason or "",
+            decided_by=actor,
+            decided_at=clock.now(),
         )
+        request.refresh_from_db()
         model = target_model(request.target_type)
         target = model.objects.filter(pk=request.target_id).first()
         old_data = target_data(target) if target else {}
@@ -545,20 +614,27 @@ def restore_archive(actor, target_type: str, target_id: int, version: int) -> di
             raise ServiceError(404, "NOT_FOUND", "档案版本不存在")
         before = target_data(target)
         data = dict(archive.data)
-        new_version = target.version + 1
+        old_version = target.version
+        new_version = old_version + 1
+        fields_to_apply = {}
         for field in KEY_FIELDS[target_type]:
             if field in data:
                 if field == "supplier_id" and target_type == "product":
                     if not Supplier.objects.filter(pk=data[field]).exists():
                         raise ServiceError(422, "VALIDATION", "档案版本中的供应商已不存在")
-                    target.supplier_id = data[field]
+                    fields_to_apply["supplier_id"] = data[field]
                 else:
-                    setattr(target, field, data[field])
+                    fields_to_apply[field] = data[field]
+        _cas_update(
+            model,
+            target.id,
+            {"version": old_version},
+            {"version": new_version, **fields_to_apply},
+        )
         ArchiveVersion.objects.filter(
             target_type=target_type, target_id=target_id, status="active"
         ).update(status="archived")
-        target.version = new_version
-        target.save()
+        target.refresh_from_db()
         after = target_data(target)
         ArchiveVersion.objects.create(
             target_type=target_type,
