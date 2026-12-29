@@ -73,7 +73,7 @@
 - 本地工作树 clean；所有 tracked 文本文件 LF（运行时以脚本统一 CRLF→LF；补丁 `CR=0`）。
 - 分支 SHA 与文档一致：见 §1 与 `EVIDENCE.md` §1；`verifier/` 树在六个分支一致（`7d8731c22a563eff8c12594bdaa3c99c17ab060f`，由 `git rev-parse <branch>:verifier` 实测）。
 - `git apply --check/apply` 五个补丁 exit 0，且应用结果与对应分支逐字节一致（`evidence/patches-apply.txt`）。
-- 新公开仓库匿名可访问性与新 commit 的远程可达性将在推送后以匿名方式复核（`git ls-remote` / GitHub API / codeload tarball）；结果写入平台回复与 `evidence/`（推送后回读）。
+- 匿名可访问性已复核（main `d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d` 时点）：无 token 的 `git ls-remote https://github.com/vivo21/p18838-gspkit.git` 显示 6 个分支 SHA 与本地一致；全新匿名 clone 内逐分支重跑 verifier 结果与 §1 一致（基线 4P/28F、solution-ref 32P、alt-ref 32P、evade-1/2 各 2F/30P、evade-3 4F/28P）；clone 内 `MANIFEST.sha256` 64 项 `bad=0`；`raw.githubusercontent.com`（TASK.md、MANIFEST.sha256）与 codeload tarball 均 HTTP 200。原始记录见 `evidence/remote-verification.txt`。该复核之后 main 仅追加证据与自查措辞更新，最终 main commit 见平台订单回复。
 
 ### 4.7 自述一致性（R3）
 - README/EVIDENCE/SELF-CHECK 中的分支 SHA、测试数量、版本号均取自本轮实测输出（`evidence/` 原始文本），未引用旧 RoomKit 仓库的任何结果。

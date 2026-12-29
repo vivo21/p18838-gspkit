@@ -1,0 +1,30 @@
+﻿remote: https://github.com/vivo21/p18838-gspkit (public)
+method: anonymous HTTPS (no token); git ls-remote; fresh git clone; verifier runs inside clone; MANIFEST verify in clone; raw.githubusercontent.com GET; codeload tarball GET
+anonymous git ls-remote refs observed:
+d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d HEAD / main
+beb7d2c72796ee57ede7680deaf6df182d2f87b4 solution-ref
+c3346419156e216f2b62aff11230a2d43d17f8e8 alt-ref
+5c9ada791d408e9cb7c133478eadbfbac2774431 evade-1
+be47def8174efa7df099d02d95fc1081e40d3a84 evade-2
+689b2ebb862c812f9c86d3556bad14952c03334c evade-3
+
+raw output:
+anonymous_clone branch=main sha=d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d => 28 failed, 4 passed in 1.22s
+
+anonymous_clone branch=solution-ref sha=beb7d2c72796ee57ede7680deaf6df182d2f87b4 => 32 passed in 1.75s
+
+anonymous_clone branch=alt-ref sha=c3346419156e216f2b62aff11230a2d43d17f8e8 => 32 passed in 1.74s
+
+anonymous_clone branch=evade-1 sha=5c9ada791d408e9cb7c133478eadbfbac2774431 => 2 failed, 30 passed in 1.68s
+
+anonymous_clone branch=evade-2 sha=be47def8174efa7df099d02d95fc1081e40d3a84 => 2 failed, 30 passed in 1.78s
+
+anonymous_clone branch=evade-3 sha=689b2ebb862c812f9c86d3556bad14952c03334c => 4 failed, 28 passed in 1.85s
+
+manifest_check_from_remote_clone: manifest: total=64 bad=0
+remote_clone_manifest: total=64 bad=0
+raw 200 18048 https://raw.githubusercontent.com/vivo21/p18838-gspkit/d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d/TASK.md
+raw 200 5902 https://raw.githubusercontent.com/vivo21/p18838-gspkit/d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d/MANIFEST.sha256
+codeload 200 114681 bytes
+codeload_members 77
+

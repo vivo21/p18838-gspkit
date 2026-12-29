@@ -74,6 +74,8 @@ python verifier/run_verifier.py --candidate workspace
 
 原始输出在 `evidence/verifier-*.txt` 与 `evidence/stability-rounds.txt`；两套正确实现同场景导出的档案版本链与审计记录逐字节一致（`evidence/compare-implementations.txt`：4 条档案版本、13 条审计，忽略时间戳，SHA-256 相同）。
 
+匿名可访问性复核（main `d4ca2ffe4c9a410517cc510355e6b6ca90d8a57d` 时点）：无 token 的 `git ls-remote` 显示 6 个分支 SHA 与本地一致；全新匿名 clone 内逐分支重跑 verifier，结果与上表一致；clone 内 `MANIFEST.sha256` 64 项 `bad=0`；`raw.githubusercontent.com` 与 codeload tarball 均 HTTP 200。详见 `evidence/remote-verification.txt`。该复核之后 main 仅追加本节证据与自查措辞更新，最终 main commit 见平台订单回复。
+
 ## 5. 买方点名的四项断言 → 测试路径（`solution-ref`/`alt-ref` 均通过）
 
 | 断言 | 测试路径（`verifier/test_*.py::用例`） | 关键期望 |
