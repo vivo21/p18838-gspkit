@@ -42,6 +42,25 @@ def test_purchase_order_stores_archive_version_snapshot(api_post, api_get, purch
     assert detail["supplier_version"] == 1
     assert detail["product_version"] == 1
 
+    s3, new_cert = api_post(
+        "/api/certificates/",
+        {
+            "owner_type": "supplier",
+            "owner_id": supplier["id"],
+            "cert_type": "药品经营许可证",
+            "certificate_no": "SYN-CERT-PA-S-甲-RENEW",
+            "issued_at": "2026-03-01",
+            "expires_at": "2028-03-01",
+        },
+        purchaser.id,
+    )
+    assert s3 == 201, (s3, new_cert)
+    s4, detail_after = api_get(f"/api/purchase-orders/{order['id']}/", purchaser.id)
+    assert s4 == 200
+    cert_nos_after = [c["certificate_no"] for c in detail_after["snapshot"]["supplier_certificates"]]
+    assert "SYN-CERT-PA-S-甲" in cert_nos_after
+    assert "SYN-CERT-PA-S-甲-RENEW" not in cert_nos_after
+
 
 def test_later_change_does_not_alter_historical_order_display(api_post, api_get, purchaser, quality):
     supplier, product = _setup(api_post, purchaser, quality, "乙")
