@@ -89,5 +89,6 @@ python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=lin
 
 ## 9. 不可伪造项 / 待确认项
 
-- 本证据全部由 AI 执行方在本机实际运行产生；没有真人签字类要求，无需人工复核签字。
+- 本证据全部由 AI 执行方在本机实际运行产生；未伪造任何真人签字或人工复核记录。
+- AC3 的“verifier 由工程师独立设计复核”：本包已由执行方独立于实现设计 verifier，并用第二正确实现（32 passed）与三个规避实现（2/2/4 failed）交叉验证；本轮未取得真人工程师签字或平台独立审查报告，如需该记录请按工作台流程另行安排（详见 SELF-CHECK.md §5）。
 - 若买方要求补 Python 3.13 / pytest 8 环境复跑或离线 wheelhouse，可在对应环境重跑上述命令；当前交付不声称已在 Python 3.13 上运行过。
