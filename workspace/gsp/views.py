@@ -1,13 +1,26 @@
-"""gspkit v1 HTTP JSON API：供应商/品种建档、证照上传与到期日、列表筛选。"""
+"""gspkit v2 HTTP JSON API：首营、冻结、预警、变更版本、采购快照、审计与既有建档接口。"""
 import json
 from datetime import date, datetime
+from functools import wraps
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
-from . import clock
-from .models import Certificate, Product, Supplier, User
-from .services import compute_expiry
+from . import clock, services
+from .models import (
+    ArchiveVersion,
+    AuditLog,
+    Certificate,
+    ChangeRequest,
+    ExpiryAlert,
+    FirstDeal,
+    InboundOrder,
+    Product,
+    PurchaseOrder,
+    Supplier,
+    User,
+)
+from .services import ServiceError, add_months, compute_expiry
 
 
 class ApiError(Exception):
@@ -22,6 +35,19 @@ def _error(status: int, error: str, detail: str) -> JsonResponse:
     return JsonResponse({"error": error, "detail": detail}, status=status)
 
 
+def _api(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        try:
+            return view_func(request, *args, **kwargs)
+        except ApiError as exc:
+            return _error(exc.status, exc.error, exc.detail)
+        except ServiceError as exc:
+            return _error(exc.status, exc.error, exc.detail)
+
+    return wrapper
+
+
 def _body(request):
     raw = request.body or b"{}"
     try:
@@ -33,15 +59,20 @@ def _body(request):
     return data
 
 
-def _int(value, field, required=True, default=None):
+def _int(value, field, required=True, default=None, positive=False):
     if value is None:
         if required:
             raise ApiError(422, "VALIDATION", f"{field} 必填")
         return default
+    if isinstance(value, bool):
+        raise ApiError(422, "VALIDATION", f"{field} 必须是整数")
     try:
-        return int(value)
+        value = int(value)
     except (TypeError, ValueError):
         raise ApiError(422, "VALIDATION", f"{field} 必须是整数")
+    if positive and value <= 0:
+        raise ApiError(422, "VALIDATION", f"{field} 必须为正整数")
+    return value
 
 
 def _date(value, field, required=True):
@@ -96,6 +127,10 @@ def supplier_json(s: Supplier) -> dict:
         "address": s.address,
         "contact": s.contact,
         "status": s.status,
+        "first_deal_status": s.first_deal_status,
+        "frozen": s.frozen,
+        "frozen_reason": s.frozen_reason,
+        "version": s.version,
         "created_at": s.created_at.isoformat(),
     }
 
@@ -108,6 +143,10 @@ def product_json(p: Product) -> dict:
         "approval_no": p.approval_no,
         "specification": p.specification,
         "status": p.status,
+        "first_deal_status": p.first_deal_status,
+        "frozen": p.frozen,
+        "frozen_reason": p.frozen_reason,
+        "version": p.version,
         "created_at": p.created_at.isoformat(),
     }
 
@@ -123,9 +162,112 @@ def certificate_json(c: Certificate) -> dict:
         "issued_at": c.issued_at.isoformat(),
         "expires_at": c.expires_at.isoformat(),
         "valid_months": c.valid_months,
+        "status": c.status,
+        "version": c.version,
+        "replaced_by": c.replaced_by,
         "days_remaining": days,
         "expired": days < 0,
         "created_at": c.created_at.isoformat(),
+    }
+
+
+def first_deal_json(a: FirstDeal) -> dict:
+    return {
+        "id": a.id,
+        "target_type": a.target_type,
+        "target_id": a.target_id,
+        "status": a.status,
+        "initiated_by": a.initiated_by_id,
+        "note": a.note,
+        "decision_reason": a.decision_reason,
+        "decided_by": a.decided_by_id,
+        "created_at": a.created_at.isoformat(),
+        "decided_at": a.decided_at.isoformat() if a.decided_at else None,
+    }
+
+
+def change_request_json(r: ChangeRequest) -> dict:
+    return {
+        "id": r.id,
+        "target_type": r.target_type,
+        "target_id": r.target_id,
+        "status": r.status,
+        "changes": r.changes,
+        "reason": r.reason,
+        "decision_reason": r.decision_reason,
+        "requested_by": r.requested_by_id,
+        "decided_by": r.decided_by_id,
+        "created_at": r.created_at.isoformat(),
+        "decided_at": r.decided_at.isoformat() if r.decided_at else None,
+        "applied_version": r.applied_version,
+    }
+
+
+def archive_json(a: ArchiveVersion) -> dict:
+    return {
+        "id": a.id,
+        "target_type": a.target_type,
+        "target_id": a.target_id,
+        "version": a.version,
+        "data": a.data,
+        "status": a.status,
+        "created_by": a.created_by_id,
+        "created_at": a.created_at.isoformat(),
+    }
+
+
+def alert_json(a: ExpiryAlert) -> dict:
+    cert = a.certificate
+    return {
+        "id": a.id,
+        "certificate_id": cert.id,
+        "level": a.level,
+        "expires_at": a.expires_at.isoformat(),
+        "owner_type": cert.owner_type,
+        "owner_id": cert.owner_id,
+        "cert_type": cert.cert_type,
+        "certificate_no": cert.certificate_no,
+        "created_at": a.created_at.isoformat(),
+    }
+
+
+def audit_json(a: AuditLog) -> dict:
+    return {
+        "id": a.id,
+        "actor_id": a.actor_id,
+        "action": a.action,
+        "object_type": a.object_type,
+        "object_id": a.object_id,
+        "before": a.before,
+        "after": a.after,
+        "created_at": a.created_at.isoformat(),
+    }
+
+
+def purchase_order_json(o: PurchaseOrder) -> dict:
+    return {
+        "id": o.id,
+        "supplier_id": o.supplier_id,
+        "product_id": o.product_id,
+        "quantity": o.quantity,
+        "unit_price": o.unit_price,
+        "supplier_version": o.supplier_version,
+        "product_version": o.product_version,
+        "status": o.status,
+        "snapshot": o.snapshot,
+        "created_by": o.created_by_id,
+        "created_at": o.created_at.isoformat(),
+    }
+
+
+def inbound_json(i: InboundOrder) -> dict:
+    return {
+        "id": i.id,
+        "supplier_id": i.supplier_id,
+        "product_id": i.product_id,
+        "quantity": i.quantity,
+        "created_by": i.created_by_id,
+        "created_at": i.created_at.isoformat(),
     }
 
 
@@ -135,89 +277,85 @@ def health(request):
 
 
 @csrf_exempt
+@_api
 def suppliers(request):
-    try:
-        if request.method == "GET":
-            _auth(request)
-            qs = Supplier.objects.all()
-            status = request.GET.get("status")
-            if status:
-                qs = qs.filter(status=status)
-            q = request.GET.get("q")
-            if q:
-                qs = qs.filter(name__icontains=q)
-            return JsonResponse({"items": [supplier_json(s) for s in qs]})
-        if request.method == "POST":
-            _auth(request)
-            data = _body(request)
-            s = Supplier.objects.create(
-                name=_text(data, "name", max_length=200),
-                license_no=_text(data, "license_no", max_length=80),
-                legal_rep=_text(data, "legal_rep", required=False, max_length=80),
-                address=_text(data, "address", required=False, max_length=300),
-                contact=_text(data, "contact", required=False, max_length=80),
-            )
-            return JsonResponse(supplier_json(s), status=201)
-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    user = _auth(request)
+    if request.method == "GET":
+        qs = Supplier.objects.all()
+        status = request.GET.get("status")
+        if status:
+            qs = qs.filter(status=status)
+        q = request.GET.get("q")
+        if q:
+            qs = qs.filter(name__icontains=q)
+        return JsonResponse({"items": [supplier_json(s) for s in qs]})
+    if request.method == "POST":
+        data = _body(request)
+        supplier = Supplier.objects.create(
+            name=_text(data, "name", max_length=200),
+            license_no=_text(data, "license_no", max_length=80),
+            legal_rep=_text(data, "legal_rep", required=False, max_length=80),
+            address=_text(data, "address", required=False, max_length=300),
+            contact=_text(data, "contact", required=False, max_length=80),
+        )
+        services.initialize_archive(
+            "supplier", supplier.id, services.supplier_data(supplier), user, "supplier.create"
+        )
+        return JsonResponse(supplier_json(supplier), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
 
 
 @csrf_exempt
+@_api
 def supplier_detail(request, pk):
-    try:
-        _auth(request)
-        s = Supplier.objects.filter(pk=pk).first()
-        if s is None:
-            return _error(404, "NOT_FOUND", "供应商不存在")
-        if request.method == "GET":
-            return JsonResponse(supplier_json(s))
-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    _auth(request)
+    supplier = Supplier.objects.filter(pk=pk).first()
+    if supplier is None:
+        return _error(404, "NOT_FOUND", "供应商不存在")
+    if request.method == "GET":
+        return JsonResponse(supplier_json(supplier))
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
 
 
 @csrf_exempt
+@_api
 def products(request):
-    try:
-        if request.method == "GET":
-            _auth(request)
-            qs = Product.objects.all()
-            supplier_id = request.GET.get("supplier_id")
-            if supplier_id:
-                qs = qs.filter(supplier_id=_int(supplier_id, "supplier_id"))
-            return JsonResponse({"items": [product_json(p) for p in qs]})
-        if request.method == "POST":
-            _auth(request)
-            data = _body(request)
-            supplier_id = _int(data.get("supplier_id"), "supplier_id")
-            supplier = Supplier.objects.filter(pk=supplier_id).first()
-            if supplier is None:
-                return _error(404, "NOT_FOUND", "供应商不存在")
-            p = Product.objects.create(
-                supplier=supplier,
-                name=_text(data, "name", max_length=200),
-                approval_no=_text(data, "approval_no", max_length=80),
-                specification=_text(data, "specification", required=False, max_length=200),
-            )
-            return JsonResponse(product_json(p), status=201)
-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    user = _auth(request)
+    if request.method == "GET":
+        qs = Product.objects.all()
+        supplier_id = request.GET.get("supplier_id")
+        if supplier_id:
+            qs = qs.filter(supplier_id=_int(supplier_id, "supplier_id"))
+        return JsonResponse({"items": [product_json(p) for p in qs]})
+    if request.method == "POST":
+        data = _body(request)
+        supplier_id = _int(data.get("supplier_id"), "supplier_id")
+        supplier = Supplier.objects.filter(pk=supplier_id).first()
+        if supplier is None:
+            return _error(404, "NOT_FOUND", "供应商不存在")
+        product = Product.objects.create(
+            supplier=supplier,
+            name=_text(data, "name", max_length=200),
+            approval_no=_text(data, "approval_no", max_length=80),
+            specification=_text(data, "specification", required=False, max_length=200),
+        )
+        services.initialize_archive(
+            "product", product.id, services.product_data(product), user, "product.create"
+        )
+        return JsonResponse(product_json(product), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
 
 
 @csrf_exempt
+@_api
 def product_detail(request, pk):
-    try:
-        _auth(request)
-        p = Product.objects.filter(pk=pk).first()
-        if p is None:
-            return _error(404, "NOT_FOUND", "品种不存在")
-        if request.method == "GET":
-            return JsonResponse(product_json(p))
-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    _auth(request)
+    product = Product.objects.filter(pk=pk).first()
+    if product is None:
+        return _error(404, "NOT_FOUND", "品种不存在")
+    if request.method == "GET":
+        return JsonResponse(product_json(product))
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
 
 
 def _owner_exists(owner_type, owner_id):
@@ -229,70 +367,310 @@ def _owner_exists(owner_type, owner_id):
 
 
 @csrf_exempt
+@_api
 def certificates(request):
-    try:
-        if request.method == "GET":
-            _auth(request)
-            qs = Certificate.objects.all()
-            owner_type = request.GET.get("owner_type")
-            if owner_type:
-                qs = qs.filter(owner_type=owner_type)
-            owner_id = request.GET.get("owner_id")
-            if owner_id:
-                qs = qs.filter(owner_id=_int(owner_id, "owner_id"))
-            return JsonResponse({"items": [certificate_json(c) for c in qs]})
-        if request.method == "POST":
-            _auth(request)
-            data = _body(request)
-            owner_type = _text(data, "owner_type", max_length=20)
-            if owner_type not in ("supplier", "product"):
-                raise ApiError(422, "VALIDATION", "owner_type 只能是 supplier 或 product")
-            owner_id = _int(data.get("owner_id"), "owner_id")
-            if not _owner_exists(owner_type, owner_id):
-                return _error(404, "NOT_FOUND", "证照归属对象不存在")
-            cert_type = _text(data, "cert_type", max_length=80)
-            certificate_no = _text(data, "certificate_no", max_length=120)
-            issued_at = _date(data.get("issued_at"), "issued_at")
-            valid_months = None
-            expires_raw = data.get("expires_at")
-            if expires_raw in (None, ""):
-                valid_months = _int(data.get("valid_months"), "valid_months")
-                if valid_months <= 0:
-                    raise ApiError(422, "VALIDATION", "valid_months 必须为正整数")
-                expires_at = compute_expiry(issued_at, valid_months)
-            else:
-                expires_at = _date(expires_raw, "expires_at")
-                if data.get("valid_months") is not None:
-                    valid_months = _int(data.get("valid_months"), "valid_months")
-            if expires_at < issued_at:
-                raise ApiError(422, "VALIDATION", "expires_at 不能早于 issued_at")
-            c = Certificate.objects.create(
-                owner_type=owner_type,
-                owner_id=owner_id,
-                cert_type=cert_type,
-                certificate_no=certificate_no,
-                issued_at=issued_at,
-                expires_at=expires_at,
-                valid_months=valid_months,
-            )
-            return JsonResponse(certificate_json(c), status=201)
-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    user = _auth(request)
+    if request.method == "GET":
+        qs = Certificate.objects.all()
+        if request.GET.get("include_archived") not in ("1", "true", "yes"):
+            qs = qs.filter(status="valid")
+        owner_type = request.GET.get("owner_type")
+        if owner_type:
+            qs = qs.filter(owner_type=owner_type)
+        owner_id = request.GET.get("owner_id")
+        if owner_id:
+            qs = qs.filter(owner_id=_int(owner_id, "owner_id"))
+        certificate_id = request.GET.get("certificate_id")
+        if certificate_id:
+            qs = qs.filter(pk=_int(certificate_id, "certificate_id"))
+        return JsonResponse({"items": [certificate_json(c) for c in qs]})
+    if request.method == "POST":
+        data = _body(request)
+        owner_type = _text(data, "owner_type", max_length=20)
+        if owner_type not in ("supplier", "product"):
+            raise ApiError(422, "VALIDATION", "owner_type 只能是 supplier 或 product")
+        owner_id = _int(data.get("owner_id"), "owner_id")
+        if not _owner_exists(owner_type, owner_id):
+            return _error(404, "NOT_FOUND", "证照归属对象不存在")
+        cert_type = _text(data, "cert_type", max_length=80)
+        certificate_no = _text(data, "certificate_no", max_length=120)
+        issued_at = _date(data.get("issued_at"), "issued_at")
+        valid_months = None
+        expires_raw = data.get("expires_at")
+        if expires_raw in (None, ""):
+            valid_months = _int(data.get("valid_months"), "valid_months", positive=True)
+            expires_at = compute_expiry(issued_at, valid_months)
+        else:
+            expires_at = _date(expires_raw, "expires_at")
+            if data.get("valid_months") is not None:
+                valid_months = _int(data.get("valid_months"), "valid_months", positive=True)
+        if expires_at < issued_at:
+            raise ApiError(422, "VALIDATION", "expires_at 不能早于 issued_at")
+        cert = services.register_certificate(
+            user, owner_type, owner_id, cert_type, certificate_no, issued_at, expires_at,
+            valid_months=valid_months,
+        )
+        return JsonResponse(certificate_json(cert), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
 
 
 @csrf_exempt
+@_api
 def certificate_detail(request, pk):
-    try:
-        _auth(request)
-        c = Certificate.objects.filter(pk=pk).first()
-        if c is None:
-            return _error(404, "NOT_FOUND", "证照不存在")
-        if request.method == "GET":
-            return JsonResponse(certificate_json(c))
+    _auth(request)
+    cert = Certificate.objects.filter(pk=pk).first()
+    if cert is None:
+        return _error(404, "NOT_FOUND", "证照不存在")
+    if request.method == "GET":
+        return JsonResponse(certificate_json(cert))
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+
+
+@csrf_exempt
+@_api
+def first_deals(request):
+    user = _auth(request)
+    if request.method == "GET":
+        qs = FirstDeal.objects.all()
+        target_type = request.GET.get("target_type")
+        if target_type:
+            qs = qs.filter(target_type=target_type)
+        target_id = request.GET.get("target_id")
+        if target_id:
+            qs = qs.filter(target_id=_int(target_id, "target_id"))
+        status = request.GET.get("status")
+        if status:
+            qs = qs.filter(status=status)
+        return JsonResponse({"items": [first_deal_json(a) for a in qs]})
+    if request.method == "POST":
+        if user.role not in ("purchaser", "quality"):
+            raise ApiError(403, "FORBIDDEN", "当前角色不能发起首营申请")
+        data = _body(request)
+        target_type = _text(data, "target_type", max_length=20)
+        target_id = _int(data.get("target_id"), "target_id")
+        note = _text(data, "note", required=False, default="", max_length=2000)
+        application = services.initiate_first_deal(user, target_type, target_id, note=note)
+        return JsonResponse(first_deal_json(application), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+
+
+@csrf_exempt
+@_api
+def first_deal_approve(request, pk):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    application = services.approve_first_deal(user, pk)
+    return JsonResponse(first_deal_json(application))
+
+
+@csrf_exempt
+@_api
+def first_deal_reject(request, pk):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    data = _body(request)
+    reason = _text(data, "reason", required=False, default="", max_length=2000)
+    application = services.reject_first_deal(user, pk, reason=reason)
+    return JsonResponse(first_deal_json(application))
+
+
+@csrf_exempt
+@_api
+def first_deal_resubmit(request, pk):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    data = _body(request)
+    note = None
+    if "note" in data:
+        note = _text(data, "note", required=False, default="", max_length=2000)
+    application = services.resubmit_first_deal(user, pk, note=note)
+    return JsonResponse(first_deal_json(application))
+
+
+@csrf_exempt
+@_api
+def expiry_scan(request):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    return JsonResponse(services.expiry_scan(user))
+
+
+@csrf_exempt
+@_api
+def change_requests(request):
+    user = _auth(request)
+    if request.method == "GET":
+        qs = ChangeRequest.objects.all()
+        target_type = request.GET.get("target_type")
+        if target_type:
+            qs = qs.filter(target_type=target_type)
+        target_id = request.GET.get("target_id")
+        if target_id:
+            qs = qs.filter(target_id=_int(target_id, "target_id"))
+        status = request.GET.get("status")
+        if status:
+            qs = qs.filter(status=status)
+        return JsonResponse({"items": [change_request_json(r) for r in qs]})
+    if request.method == "POST":
+        if user.role not in ("purchaser", "quality"):
+            raise ApiError(403, "FORBIDDEN", "当前角色不能发起变更申请")
+        data = _body(request)
+        target_type = _text(data, "target_type", max_length=20)
+        target_id = _int(data.get("target_id"), "target_id")
+        changes = data.get("changes")
+        reason = _text(data, "reason", required=False, default="", max_length=2000)
+        request_obj = services.create_change_request(
+            user, target_type, target_id, changes, reason=reason
+        )
+        return JsonResponse(change_request_json(request_obj), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+
+
+@csrf_exempt
+@_api
+def change_request_approve(request, pk):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    request_obj = services.approve_change_request(user, pk)
+    return JsonResponse(change_request_json(request_obj))
+
+
+@csrf_exempt
+@_api
+def change_request_reject(request, pk):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    data = _body(request)
+    reason = _text(data, "reason", required=False, default="", max_length=2000)
+    request_obj = services.reject_change_request(user, pk, reason=reason)
+    return JsonResponse(change_request_json(request_obj))
+
+
+@csrf_exempt
+@_api
+def archives(request):
+    _auth(request)
+    if request.method != "GET":
         return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
-    except ApiError as exc:
-        return _error(exc.status, exc.error, exc.detail)
+    qs = ArchiveVersion.objects.all()
+    target_type = request.GET.get("target_type")
+    if target_type:
+        qs = qs.filter(target_type=target_type)
+    target_id = request.GET.get("target_id")
+    if target_id:
+        qs = qs.filter(target_id=_int(target_id, "target_id"))
+    return JsonResponse({"items": [archive_json(a) for a in qs]})
+
+
+@csrf_exempt
+@_api
+def archive_restore(request):
+    user = _auth(request)
+    if request.method != "POST":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
+    data = _body(request)
+    target_type = _text(data, "target_type", max_length=20)
+    target_id = _int(data.get("target_id"), "target_id")
+    version = _int(data.get("version"), "version", positive=True)
+    return JsonResponse(services.restore_archive(user, target_type, target_id, version))
+
+
+@csrf_exempt
+@_api
+def purchase_orders(request):
+    user = _auth(request)
+    if request.method == "GET":
+        return JsonResponse(
+            {"items": [purchase_order_json(o) for o in PurchaseOrder.objects.all()]}
+        )
+    if request.method == "POST":
+        data = _body(request)
+        supplier_id = _int(data.get("supplier_id"), "supplier_id")
+        product_id = _int(data.get("product_id"), "product_id")
+        quantity = _int(data.get("quantity"), "quantity", positive=True)
+        unit_price = _int(data.get("unit_price"), "unit_price", positive=True)
+        order = services.create_purchase_order(
+            user, supplier_id, product_id, quantity, unit_price
+        )
+        return JsonResponse(purchase_order_json(order), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+
+
+@csrf_exempt
+@_api
+def purchase_order_detail(request, pk):
+    _auth(request)
+    order = PurchaseOrder.objects.filter(pk=pk).first()
+    if order is None:
+        return _error(404, "NOT_FOUND", "采购单不存在")
+    if request.method == "GET":
+        return JsonResponse(purchase_order_json(order))
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+
+
+@csrf_exempt
+@_api
+def inbounds(request):
+    user = _auth(request)
+    if request.method == "GET":
+        return JsonResponse(
+            {"items": [inbound_json(i) for i in InboundOrder.objects.all()]}
+        )
+    if request.method == "POST":
+        data = _body(request)
+        supplier_id = _int(data.get("supplier_id"), "supplier_id")
+        product_id = _int(data.get("product_id"), "product_id")
+        quantity = _int(data.get("quantity"), "quantity", positive=True)
+        inbound = services.create_inbound(user, supplier_id, product_id, quantity)
+        return JsonResponse(inbound_json(inbound), status=201)
+    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+
+
+@csrf_exempt
+@_api
+def alerts(request):
+    _auth(request)
+    if request.method != "GET":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+    qs = ExpiryAlert.objects.select_related("certificate").all()
+    level = request.GET.get("level")
+    if level:
+        qs = qs.filter(level=level)
+    owner_type = request.GET.get("owner_type")
+    if owner_type:
+        qs = qs.filter(certificate__owner_type=owner_type)
+    owner_id = request.GET.get("owner_id")
+    if owner_id:
+        qs = qs.filter(certificate__owner_id=_int(owner_id, "owner_id"))
+    certificate_id = request.GET.get("certificate_id")
+    if certificate_id:
+        qs = qs.filter(certificate_id=_int(certificate_id, "certificate_id"))
+    return JsonResponse({"items": [alert_json(a) for a in qs]})
+
+
+@csrf_exempt
+@_api
+def audits(request):
+    _auth(request)
+    if request.method != "GET":
+        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+    qs = AuditLog.objects.all()
+    object_type = request.GET.get("object_type")
+    if object_type:
+        qs = qs.filter(object_type=object_type)
+    object_id = request.GET.get("object_id")
+    if object_id:
+        qs = qs.filter(object_id=_int(object_id, "object_id"))
+    action = request.GET.get("action")
+    if action:
+        qs = qs.filter(action=action)
+    return JsonResponse({"items": [audit_json(a) for a in qs]})
 
 
 def not_found(request, exception=None):
