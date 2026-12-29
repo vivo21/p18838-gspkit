@@ -426,6 +426,14 @@ def create_change_request(actor, target_type: str, target_id: int, changes, reas
             reason=reason or "",
             status="pending",
         )
+        # 规避实现：发起变更审批时立即覆盖当前档案旧值。
+        if "supplier_id" in normalized and target_type == "product":
+            target.supplier_id = normalized["supplier_id"]
+        for field, value in normalized.items():
+            if field == "supplier_id" and target_type == "product":
+                continue
+            setattr(target, field, value)
+        target.save()
         audit(
             actor,
             "change_request.create",
