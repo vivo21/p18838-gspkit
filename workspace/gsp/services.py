@@ -717,7 +717,7 @@ def create_purchase_order(
             raise ServiceError(404, "NOT_FOUND", "品种不存在")
         today = clock.today()
         _check_available(supplier, product, today)
-        snapshot = build_snapshot(supplier, product, today)
+        # 规避实现：采购单不落档案版本快照，展示时实时关联当前档案。
         order = PurchaseOrder.objects.create(
             supplier=supplier,
             product=product,
@@ -725,7 +725,7 @@ def create_purchase_order(
             unit_price=unit_price,
             supplier_version=supplier.version,
             product_version=product.version,
-            snapshot=snapshot,
+            snapshot={},
             created_by=actor,
         )
         audit(

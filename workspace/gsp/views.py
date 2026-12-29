@@ -254,7 +254,8 @@ def purchase_order_json(o: PurchaseOrder) -> dict:
         "supplier_version": o.supplier_version,
         "product_version": o.product_version,
         "status": o.status,
-        "snapshot": o.snapshot,
+        # 规避实现：实时从当前供应商/品种档案拼展示，不读历史快照。
+        "snapshot": services.build_snapshot(o.supplier, o.product, clock.today()),
         "created_by": o.created_by_id,
         "created_at": o.created_at.isoformat(),
     }
