@@ -1,0 +1,6 @@
+﻿branch: main
+commit: 42b3c853b445bfc1f32f292638d42dd9d55995d9
+command: python -m pytest -q gsp/tests/test_baseline.py
+raw output:
+.........                                                                [100%]
+9 passed in 0.80s

@@ -1,0 +1,23 @@
+﻿branch: main
+commit: 42b3c853b445bfc1f32f292638d42dd9d55995d9
+database: gspkit_init (fresh, dropped and recreated)
+command: python manage.py migrate
+Operations to perform:
+  Apply all migrations: contenttypes, gsp
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying gsp.0001_initial... OK
+command: python manage.py check
+System check identified no issues (0 silenced).
+command: python manage.py seed_gsp (run 1)
+seed_gsp: users=4 suppliers=60 products=300 certificates=800 seed=20261227 today=2026-12-29
+command: python manage.py seed_gsp (run 2)
+seed_gsp: users=4 suppliers=60 products=300 certificates=800 seed=20261227 today=2026-12-29
+tables:
+django_content_type
+django_migrations
+gsp_certificate
+gsp_product
+gsp_supplier
+gsp_user

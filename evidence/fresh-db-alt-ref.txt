@@ -1,0 +1,35 @@
+﻿branch: alt-ref
+commit: c3346419156e216f2b62aff11230a2d43d17f8e8
+database: gspkit_alt (fresh, dropped and recreated)
+command: python manage.py migrate
+Operations to perform:
+  Apply all migrations: contenttypes, gsp
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying gsp.0001_initial... OK
+  Applying gsp.0002_certificate_replaced_by_certificate_status_and_more... OK
+  Applying gsp.0003_audit_immutable... OK
+command: python manage.py check
+System check identified no issues (0 silenced).
+command: python manage.py seed_gsp (run 1)
+seed_gsp: users=4 suppliers=60 products=300 certificates=800 approvals=500 purchase_orders=300 seed=20261227 today=2026-12-29
+command: python manage.py seed_gsp (run 2)
+seed_gsp: users=4 suppliers=60 products=300 certificates=800 approvals=500 purchase_orders=300 seed=20261227 today=2026-12-29
+tables:
+django_content_type
+django_migrations
+gsp_archiveversion
+gsp_auditlog
+gsp_certificate
+gsp_changerequest
+gsp_expiryalert
+gsp_firstdeal
+gsp_inboundorder
+gsp_product
+gsp_purchaseorder
+gsp_supplier
+gsp_user
+audit triggers:
+gsp_auditlog_no_truncate
+gsp_auditlog_no_update_delete

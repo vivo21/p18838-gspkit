@@ -1,0 +1,20 @@
+branch: evade-1
+commit: 5c9ada791d408e9cb7c133478eadbfbac2774431
+candidate: workspace (checked out from evade-1)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.10.11; Django 5.1.15; psycopg 3.3.11; pytest 9.2.0; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+raw output:
+﻿..............F.....F...........                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_first_deal.py:135: AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+E   AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_freeze.py:146: AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+=========================== short test summary info ===========================
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - Asser...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+2 failed, 30 passed in 1.64s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify

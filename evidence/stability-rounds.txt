@@ -1,0 +1,492 @@
+stability: two independent verifier rounds on final branch SHAs
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.10.11; Django 5.1.15; psycopg 3.3.11; pytest 9.2.0; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+
+=== branch=main commit=42b3c853b445bfc1f32f292638d42dd9d55995d9 ===
+[s1] 28 failed, 4 passed in 1.75s
+----- raw output s1 -----
+﻿FFFFFFFFFFFFFFFFFFFFFFFFFF....FF                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 409
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/purchase-orders/
+<repo>\verifier\test_first_deal.py:28: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:96: AssertionError: (404, None)
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:119: assert 404 == 201
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:147: assert 404 == 201
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:171: assert 404 == 201
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_regression.py:115: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 409
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Unprocessable Entity: /api/suppliers/
+WARNING  django.request:log.py:253 Not Found: /api/purchase-orders/
+<repo>\verifier\test_regression.py:154: AssertionError: (404, None)
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_approved_change_uses_new_version_for_new_orders
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_change_versions.py::test_archived_certificate_is_queryable - Asse...
+FAILED test_change_versions.py::test_restore_archive_version_by_number - Asse...
+FAILED test_expiry_alerts.py::test_alert_90_days_before_expiry - AssertionErr...
+FAILED test_expiry_alerts.py::test_alert_30_days_escalation - AssertionError:...
+FAILED test_expiry_alerts.py::test_alert_7_days_urgent - AssertionError: (404...
+FAILED test_expiry_alerts.py::test_duplicate_scan_does_not_duplicate_alert - ...
+FAILED test_expiry_alerts.py::test_renewal_recalculates_alerts_by_new_expiry
+FAILED test_first_deal.py::test_unapproved_supplier_blocks_purchase_order - A...
+FAILED test_first_deal.py::test_unapproved_product_blocks_inbound - Assertion...
+FAILED test_first_deal.py::test_purchaser_can_initiate_first_deal - Assertion...
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - asser...
+FAILED test_first_deal.py::test_purchaser_cannot_self_approve - assert 404 ==...
+FAILED test_first_deal.py::test_rejected_application_can_be_modified_and_resubmitted
+FAILED test_freeze.py::test_expired_certificate_freezes_supplier_and_products
+FAILED test_freeze.py::test_frozen_supplier_blocks_purchase_order - Assertion...
+FAILED test_freeze.py::test_frozen_product_blocks_inbound - AssertionError: (...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+FAILED test_freeze.py::test_unfreeze_restores_purchase_and_inbound - Assertio...
+FAILED test_purchase_audit.py::test_purchase_order_stores_archive_version_snapshot
+FAILED test_purchase_audit.py::test_later_change_does_not_alter_historical_order_display
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+FAILED test_purchase_audit.py::test_audit_is_immutable - AssertionError: (404...
+FAILED test_regression.py::test_permission_cross_role_approval_forbidden - As...
+FAILED test_regression.py::test_error_codes_409_and_422 - AssertionError: (40...
+28 failed, 4 passed in 1.75s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 28 failed, 4 passed in 1.03s
+----- raw output s2 -----
+﻿FFFFFFFFFFFFFFFFFFFFFFFFFF....FF                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 200
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/expiry/scan/
+<repo>\verifier\test_expiry_alerts.py:7: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 409
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/purchase-orders/
+<repo>\verifier\test_first_deal.py:28: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:96: AssertionError: (404, None)
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:119: assert 404 == 201
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:147: assert 404 == 201
+E   assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_first_deal.py:171: assert 404 == 201
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\helpers.py:141: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 201
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Not Found: /api/first-deals/
+<repo>\verifier\test_regression.py:115: AssertionError: (404, None)
+E   AssertionError: (404, None)
+    assert 404 == 409
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:253 Unprocessable Entity: /api/suppliers/
+WARNING  django.request:log.py:253 Not Found: /api/purchase-orders/
+<repo>\verifier\test_regression.py:154: AssertionError: (404, None)
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_approved_change_uses_new_version_for_new_orders
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_change_versions.py::test_archived_certificate_is_queryable - Asse...
+FAILED test_change_versions.py::test_restore_archive_version_by_number - Asse...
+FAILED test_expiry_alerts.py::test_alert_90_days_before_expiry - AssertionErr...
+FAILED test_expiry_alerts.py::test_alert_30_days_escalation - AssertionError:...
+FAILED test_expiry_alerts.py::test_alert_7_days_urgent - AssertionError: (404...
+FAILED test_expiry_alerts.py::test_duplicate_scan_does_not_duplicate_alert - ...
+FAILED test_expiry_alerts.py::test_renewal_recalculates_alerts_by_new_expiry
+FAILED test_first_deal.py::test_unapproved_supplier_blocks_purchase_order - A...
+FAILED test_first_deal.py::test_unapproved_product_blocks_inbound - Assertion...
+FAILED test_first_deal.py::test_purchaser_can_initiate_first_deal - Assertion...
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - asser...
+FAILED test_first_deal.py::test_purchaser_cannot_self_approve - assert 404 ==...
+FAILED test_first_deal.py::test_rejected_application_can_be_modified_and_resubmitted
+FAILED test_freeze.py::test_expired_certificate_freezes_supplier_and_products
+FAILED test_freeze.py::test_frozen_supplier_blocks_purchase_order - Assertion...
+FAILED test_freeze.py::test_frozen_product_blocks_inbound - AssertionError: (...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+FAILED test_freeze.py::test_unfreeze_restores_purchase_and_inbound - Assertio...
+FAILED test_purchase_audit.py::test_purchase_order_stores_archive_version_snapshot
+FAILED test_purchase_audit.py::test_later_change_does_not_alter_historical_order_display
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+FAILED test_purchase_audit.py::test_audit_is_immutable - AssertionError: (404...
+FAILED test_regression.py::test_permission_cross_role_approval_forbidden - As...
+FAILED test_regression.py::test_error_codes_409_and_422 - AssertionError: (40...
+28 failed, 4 passed in 1.03s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+
+=== branch=solution-ref commit=beb7d2c72796ee57ede7680deaf6df182d2f87b4 ===
+[s1] 32 passed in 1.74s
+----- raw output s1 -----
+﻿................................                                         [100%]
+32 passed in 1.74s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 32 passed in 1.80s
+----- raw output s2 -----
+﻿................................                                         [100%]
+32 passed in 1.80s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+
+=== branch=alt-ref commit=c3346419156e216f2b62aff11230a2d43d17f8e8 ===
+[s1] 32 passed in 1.67s
+----- raw output s1 -----
+﻿................................                                         [100%]
+32 passed in 1.67s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 32 passed in 1.96s
+----- raw output s2 -----
+﻿................................                                         [100%]
+32 passed in 1.96s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+
+=== branch=evade-1 commit=5c9ada791d408e9cb7c133478eadbfbac2774431 ===
+[s1] 2 failed, 30 passed in 1.90s
+----- raw output s1 -----
+﻿..............F.....F...........                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_first_deal.py:135: AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+E   AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_freeze.py:146: AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+=========================== short test summary info ===========================
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - Asser...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+2 failed, 30 passed in 1.90s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 2 failed, 30 passed in 1.82s
+----- raw output s2 -----
+﻿..............F.....F...........                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_first_deal.py:135: AssertionError: (200, {'id': 15, 'target_type': 'supplier', 'target_id': 16, 'status': 'approved', ...})
+E   AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+    assert 200 == 409
+<repo>\verifier\test_freeze.py:146: AssertionError: (200, {'id': 29, 'target_type': 'supplier', 'target_id': 24, 'status': 'approved', ...})
+=========================== short test summary info ===========================
+FAILED test_first_deal.py::test_quality_can_approve_valid_certificate - Asser...
+FAILED test_freeze.py::test_unfreeze_requires_renewal_approval - AssertionErr...
+2 failed, 30 passed in 1.82s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+
+=== branch=evade-2 commit=be47def8174efa7df099d02d95fc1081e40d3a84 ===
+[s1] 2 failed, 30 passed in 1.86s
+----- raw output s1 -----
+﻿......................FF........                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert 'SYN-CERT-PA-S-甲' in ['SYN-CERT-PA-S-甲-RENEW']
+<repo>\verifier\test_purchase_audit.py:61: AssertionError: assert 'SYN-CERT-PA-S-甲' in ['SYN-CERT-PA-S-甲-RENEW']
+E   AssertionError: assert '合成供应商审乙-改名后' == '合成供应商审乙'
+      
+      - 合成供应商审乙
+      + 合成供应商审乙-改名后
+      ?        ++++
+<repo>\verifier\test_purchase_audit.py:91: AssertionError: assert '合成供应商审乙-改名后' == '合成供应商审乙'
+=========================== short test summary info ===========================
+FAILED test_purchase_audit.py::test_purchase_order_stores_archive_version_snapshot
+FAILED test_purchase_audit.py::test_later_change_does_not_alter_historical_order_display
+2 failed, 30 passed in 1.86s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 2 failed, 30 passed in 1.73s
+----- raw output s2 -----
+﻿......................FF........                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert 'SYN-CERT-PA-S-甲' in ['SYN-CERT-PA-S-甲-RENEW']
+<repo>\verifier\test_purchase_audit.py:61: AssertionError: assert 'SYN-CERT-PA-S-甲' in ['SYN-CERT-PA-S-甲-RENEW']
+E   AssertionError: assert '合成供应商审乙-改名后' == '合成供应商审乙'
+      
+      - 合成供应商审乙
+      + 合成供应商审乙-改名后
+      ?        ++++
+<repo>\verifier\test_purchase_audit.py:91: AssertionError: assert '合成供应商审乙-改名后' == '合成供应商审乙'
+=========================== short test summary info ===========================
+FAILED test_purchase_audit.py::test_purchase_order_stores_archive_version_snapshot
+FAILED test_purchase_audit.py::test_later_change_does_not_alter_historical_order_display
+2 failed, 30 passed in 1.73s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+
+=== branch=evade-3 commit=689b2ebb862c812f9c86d3556bad14952c03334c ===
+[s1] 4 failed, 28 passed in 1.82s
+----- raw output s1 -----
+﻿FF.F....................F.......                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+      
+      - 合成供应商变甲
+      + 合成供应商变甲-新
+      ?        ++
+<repo>\verifier\test_change_versions.py:38: AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+E   AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+      
+      - 合成供应商变乙
+      + 审批中新名称不应生效
+<repo>\verifier\test_change_versions.py:75: AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+E   AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+      
+      - 合成供应商变丁
+      + 被驳回的新名称
+<repo>\verifier\test_change_versions.py:160: AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+E   AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+      
+      - 合成供应商审丙
+      + 合成供应商审丙-新版
+      ?        +++
+<repo>\verifier\test_purchase_audit.py:131: AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+4 failed, 28 passed in 1.82s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+[s2] 4 failed, 28 passed in 1.93s
+----- raw output s2 -----
+﻿FF.F....................F.......                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+      
+      - 合成供应商变甲
+      + 合成供应商变甲-新
+      ?        ++
+<repo>\verifier\test_change_versions.py:38: AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+E   AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+      
+      - 合成供应商变乙
+      + 审批中新名称不应生效
+<repo>\verifier\test_change_versions.py:75: AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+E   AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+      
+      - 合成供应商变丁
+      + 被驳回的新名称
+<repo>\verifier\test_change_versions.py:160: AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+E   AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+      
+      - 合成供应商审丙
+      + 合成供应商审丙-新版
+      ?        +++
+<repo>\verifier\test_purchase_audit.py:131: AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+4 failed, 28 passed in 1.93s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
+

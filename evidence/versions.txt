@@ -1,0 +1,6 @@
+environment: Python 3.10.11; Django 5.1.15; psycopg 3.3.11; pytest 9.2.0; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+postgresql server: PostgreSQL 17.6 on x86_64-windows (127.0.0.1:5433)
+python candidate interpreters tested: 3.10.11 (task venv)
+note: bid proposal mentioned Python 3.13 and pytest 8; actual environment used for all runs is recorded above. Code uses only Python 3.10+ syntax.
+dependency licenses: Django BSD-3-Clause; psycopg LGPL-3.0; pytest MIT; pytest-django BSD-3-Clause; PostgreSQL License
+commands for version capture: python -c import sys,django,psycopg,pytest,pytest_django; psql select version()

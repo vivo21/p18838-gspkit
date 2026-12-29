@@ -1,0 +1,6 @@
+﻿branch: solution-ref
+commit: beb7d2c72796ee57ede7680deaf6df182d2f87b4
+command: python -m pytest -q gsp/tests/test_baseline.py
+raw output:
+.........                                                                [100%]
+9 passed in 0.82s

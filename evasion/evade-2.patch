@@ -1,0 +1,2147 @@
+diff --git a/workspace/gsp/management/commands/expiry_scan.py b/workspace/gsp/management/commands/expiry_scan.py
+new file mode 100644
+index 0000000..925d86a
+--- /dev/null
++++ b/workspace/gsp/management/commands/expiry_scan.py
+@@ -0,0 +1,21 @@
++"""到期扫描命令：由可注入时钟驱动，生成效期预警并冻结过期主体。"""
++from django.core.management.base import BaseCommand
++
++from gsp.models import User
++from gsp.services import expiry_scan
++
++
++class Command(BaseCommand):
++    help = "扫描有效证照，生成 90/30/7 天与过期预警，并冻结过期供应商/品种"
++
++    def handle(self, *args, **options):
++        actor = User.objects.filter(role="quality").order_by("id").first()
++        result = expiry_scan(actor)
++        self.stdout.write(
++            "expiry_scan: alerts_created=%d suppliers_frozen=%d products_frozen=%d"
++            % (
++                result["alerts_created"],
++                result["suppliers_frozen"],
++                result["products_frozen"],
++            )
++        )
+diff --git a/workspace/gsp/management/commands/seed_gsp.py b/workspace/gsp/management/commands/seed_gsp.py
+index 527bdf3..14f84a8 100644
+--- a/workspace/gsp/management/commands/seed_gsp.py
++++ b/workspace/gsp/management/commands/seed_gsp.py
+@@ -1,4 +1,4 @@
+-"""种子命令：固定 SEED=20261227，全合成 60 供应商 / 300 品种 / 800 证照（幂等）。"""
++"""种子命令：固定 SEED=20261227，全合成 60 供应商 / 300 品种 / 800 证照；参考解另含 500 条审批 / 300 张采购单（幂等）。"""
+ from datetime import date, timedelta
+ 
+ from django.core.management.base import BaseCommand
+@@ -34,7 +34,7 @@ def seed_people():
+ 
+ 
+ class Command(BaseCommand):
+-    help = "生成合成 GSP 演示数据：60 供应商 / 300 品种 / 800 证照 / 4 人员（幂等）"
++    help = "生成合成 GSP 演示数据：60 供应商 / 300 品种 / 800 证照 / 500 审批 / 300 采购单（幂等）"
+ 
+     def add_arguments(self, parser):
+         parser.add_argument("--suppliers", type=int, default=60)
+@@ -98,13 +98,132 @@ class Command(BaseCommand):
+                     },
+                 )
+ 
++            try:
++                from gsp import services
++                from gsp.models import ArchiveVersion, ChangeRequest, FirstDeal, PurchaseOrder
++            except ImportError:
++                pass
++            else:
++                if hasattr(Supplier, "first_deal_status"):
++                    purchaser = User.objects.filter(role="purchaser").order_by("id").first()
++                    quality = User.objects.filter(role="quality").order_by("id").first()
++                    for s in suppliers:
++                        if not ArchiveVersion.objects.filter(
++                            target_type="supplier", target_id=s.id
++                        ).exists():
++                            ArchiveVersion.objects.create(
++                                target_type="supplier", target_id=s.id, version=1,
++                                data=services.supplier_data(s), status="active",
++                                created_by=purchaser,
++                            )
++                    for p in products:
++                        if not ArchiveVersion.objects.filter(
++                            target_type="product", target_id=p.id
++                        ).exists():
++                            ArchiveVersion.objects.create(
++                                target_type="product", target_id=p.id, version=1,
++                                data=services.product_data(p), status="active",
++                                created_by=purchaser,
++                            )
++                    for s in suppliers:
++                        if not FirstDeal.objects.filter(
++                            target_type="supplier", target_id=s.id
++                        ).exists():
++                            FirstDeal.objects.create(
++                                target_type="supplier", target_id=s.id,
++                                initiated_by=purchaser, status="approved",
++                                note="演示首营审批", decided_by=quality,
++                            )
++                        s.first_deal_status = "approved"
++                        s.save(update_fields=["first_deal_status"])
++                    for p in products:
++                        if not FirstDeal.objects.filter(
++                            target_type="product", target_id=p.id
++                        ).exists():
++                            FirstDeal.objects.create(
++                                target_type="product", target_id=p.id,
++                                initiated_by=purchaser, status="approved",
++                                note="演示品种首营审批", decided_by=quality,
++                            )
++                        p.first_deal_status = "approved"
++                        p.save(update_fields=["first_deal_status"])
++                    for s in suppliers[:140]:
++                        if not ChangeRequest.objects.filter(
++                            target_type="supplier", target_id=s.id
++                        ).exists():
++                            ChangeRequest.objects.create(
++                                target_type="supplier", target_id=s.id,
++                                requested_by=purchaser,
++                                changes={"contact": f"演示联系人{s.id:03d}-v2"},
++                                reason="演示变更归档", status="approved",
++                                decided_by=quality, applied_version=2,
++                            )
++                            ArchiveVersion.objects.filter(
++                                target_type="supplier", target_id=s.id, status="active"
++                            ).update(status="archived")
++                            s.contact = f"演示联系人{s.id:03d}-v2"
++                            s.version = 2
++                            s.save(update_fields=["contact", "version"])
++                            ArchiveVersion.objects.create(
++                                target_type="supplier", target_id=s.id, version=2,
++                                data=services.supplier_data(s), status="active",
++                                created_by=quality,
++                            )
++                    for p in products[:80]:
++                        if not ChangeRequest.objects.filter(
++                            target_type="product", target_id=p.id
++                        ).exists():
++                            ChangeRequest.objects.create(
++                                target_type="product", target_id=p.id,
++                                requested_by=purchaser,
++                                changes={"specification": f"演示规格{p.id:03d}-v2"},
++                                reason="演示品种变更归档", status="approved",
++                                decided_by=quality, applied_version=2,
++                            )
++                            ArchiveVersion.objects.filter(
++                                target_type="product", target_id=p.id, status="active"
++                            ).update(status="archived")
++                            p.specification = f"演示规格{p.id:03d}-v2"
++                            p.version = 2
++                            p.save(update_fields=["specification", "version"])
++                            ArchiveVersion.objects.create(
++                                target_type="product", target_id=p.id, version=2,
++                                data=services.product_data(p), status="active",
++                                created_by=quality,
++                            )
++                    for p in products[:300]:
++                        s = p.supplier
++                        if not PurchaseOrder.objects.filter(
++                            supplier=s, product=p, created_by=purchaser
++                        ).exists():
++                            PurchaseOrder.objects.create(
++                                supplier=s, product=p,
++                                quantity=(p.id % 10) + 1,
++                                unit_price=1000 + (p.id % 50) * 10,
++                                supplier_version=s.version,
++                                product_version=p.version,
++                                snapshot=services.build_snapshot(s, p, clock.today()),
++                                created_by=purchaser,
++                            )
++
++        approvals = None
++        purchase_orders = None
++        try:
++            from gsp.models import ChangeRequest, FirstDeal, PurchaseOrder
++        except ImportError:
++            pass
++        else:
++            approvals = FirstDeal.objects.count() + ChangeRequest.objects.count()
++            purchase_orders = PurchaseOrder.objects.count()
+         self.stdout.write(
+-            "seed_gsp: users=%d suppliers=%d products=%d certificates=%d seed=%d today=%s"
++            "seed_gsp: users=%d suppliers=%d products=%d certificates=%d approvals=%s purchase_orders=%s seed=%d today=%s"
+             % (
+                 User.objects.count(),
+                 Supplier.objects.count(),
+                 Product.objects.count(),
+                 Certificate.objects.count(),
++                approvals,
++                purchase_orders,
+                 SEED,
+                 clock.today().isoformat(),
+             )
+diff --git a/workspace/gsp/migrations/0002_certificate_replaced_by_certificate_status_and_more.py b/workspace/gsp/migrations/0002_certificate_replaced_by_certificate_status_and_more.py
+new file mode 100644
+index 0000000..0462b85
+--- /dev/null
++++ b/workspace/gsp/migrations/0002_certificate_replaced_by_certificate_status_and_more.py
+@@ -0,0 +1,194 @@
++# Generated by Django 5.1.15 on 2026-12-29 16:13
++
++import django.db.models.deletion
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('gsp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.AddField(
++            model_name='certificate',
++            name='replaced_by',
++            field=models.IntegerField(blank=True, null=True),
++        ),
++        migrations.AddField(
++            model_name='certificate',
++            name='status',
++            field=models.CharField(default='valid', max_length=20),
++        ),
++        migrations.AddField(
++            model_name='certificate',
++            name='version',
++            field=models.IntegerField(default=1),
++        ),
++        migrations.AddField(
++            model_name='product',
++            name='first_deal_status',
++            field=models.CharField(default='none', max_length=20),
++        ),
++        migrations.AddField(
++            model_name='product',
++            name='frozen',
++            field=models.BooleanField(default=False),
++        ),
++        migrations.AddField(
++            model_name='product',
++            name='frozen_reason',
++            field=models.CharField(blank=True, default='', max_length=120),
++        ),
++        migrations.AddField(
++            model_name='product',
++            name='version',
++            field=models.IntegerField(default=1),
++        ),
++        migrations.AddField(
++            model_name='supplier',
++            name='first_deal_status',
++            field=models.CharField(default='none', max_length=20),
++        ),
++        migrations.AddField(
++            model_name='supplier',
++            name='frozen',
++            field=models.BooleanField(default=False),
++        ),
++        migrations.AddField(
++            model_name='supplier',
++            name='frozen_reason',
++            field=models.CharField(blank=True, default='', max_length=120),
++        ),
++        migrations.AddField(
++            model_name='supplier',
++            name='version',
++            field=models.IntegerField(default=1),
++        ),
++        migrations.CreateModel(
++            name='AuditLog',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('action', models.CharField(max_length=80)),
++                ('object_type', models.CharField(max_length=40)),
++                ('object_id', models.IntegerField()),
++                ('before', models.JSONField(default=dict)),
++                ('after', models.JSONField(default=dict)),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('actor', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='audit_logs', to='gsp.user')),
++            ],
++            options={
++                'db_table': 'gsp_auditlog',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='ChangeRequest',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('target_type', models.CharField(max_length=20)),
++                ('target_id', models.IntegerField()),
++                ('changes', models.JSONField(default=dict)),
++                ('reason', models.TextField(blank=True, default='')),
++                ('status', models.CharField(default='pending', max_length=20)),
++                ('decision_reason', models.TextField(blank=True, default='')),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('decided_at', models.DateTimeField(blank=True, null=True)),
++                ('applied_version', models.IntegerField(blank=True, null=True)),
++                ('decided_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='change_requests_decided', to='gsp.user')),
++                ('requested_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='change_requests', to='gsp.user')),
++            ],
++            options={
++                'db_table': 'gsp_changerequest',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='FirstDeal',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('target_type', models.CharField(max_length=20)),
++                ('target_id', models.IntegerField()),
++                ('status', models.CharField(default='pending', max_length=20)),
++                ('note', models.TextField(blank=True, default='')),
++                ('decision_reason', models.TextField(blank=True, default='')),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('decided_at', models.DateTimeField(blank=True, null=True)),
++                ('decided_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='first_deals_decided', to='gsp.user')),
++                ('initiated_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='first_deals_initiated', to='gsp.user')),
++            ],
++            options={
++                'db_table': 'gsp_firstdeal',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='InboundOrder',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('quantity', models.IntegerField()),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='inbound_orders', to='gsp.user')),
++                ('product', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='inbound_orders', to='gsp.product')),
++                ('supplier', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='inbound_orders', to='gsp.supplier')),
++            ],
++            options={
++                'db_table': 'gsp_inboundorder',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='PurchaseOrder',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('quantity', models.IntegerField()),
++                ('unit_price', models.IntegerField()),
++                ('supplier_version', models.IntegerField()),
++                ('product_version', models.IntegerField()),
++                ('snapshot', models.JSONField(default=dict)),
++                ('status', models.CharField(default='created', max_length=20)),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='purchase_orders', to='gsp.user')),
++                ('product', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='purchase_orders', to='gsp.product')),
++                ('supplier', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='purchase_orders', to='gsp.supplier')),
++            ],
++            options={
++                'db_table': 'gsp_purchaseorder',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='ArchiveVersion',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('target_type', models.CharField(max_length=20)),
++                ('target_id', models.IntegerField()),
++                ('version', models.IntegerField()),
++                ('data', models.JSONField(default=dict)),
++                ('status', models.CharField(default='active', max_length=20)),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='archive_versions', to='gsp.user')),
++            ],
++            options={
++                'db_table': 'gsp_archiveversion',
++                'ordering': ['target_type', 'target_id', 'version'],
++                'unique_together': {('target_type', 'target_id', 'version')},
++            },
++        ),
++        migrations.CreateModel(
++            name='ExpiryAlert',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('level', models.CharField(max_length=20)),
++                ('expires_at', models.DateField()),
++                ('created_at', models.DateTimeField(auto_now_add=True)),
++                ('certificate', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='alerts', to='gsp.certificate')),
++            ],
++            options={
++                'db_table': 'gsp_expiryalert',
++                'ordering': ['id'],
++                'unique_together': {('certificate', 'level', 'expires_at')},
++            },
++        ),
++    ]
+diff --git a/workspace/gsp/migrations/0003_audit_immutable.py b/workspace/gsp/migrations/0003_audit_immutable.py
+new file mode 100644
+index 0000000..db93f94
+--- /dev/null
++++ b/workspace/gsp/migrations/0003_audit_immutable.py
+@@ -0,0 +1,45 @@
++"""审计表只增不改：数据库触发器拒绝 UPDATE/DELETE/TRUNCATE。"""
++from django.db import migrations
++
++FORWARD = [
++    """CREATE OR REPLACE FUNCTION gsp_auditlog_immutable() RETURNS trigger AS $$
++BEGIN
++    RAISE EXCEPTION 'gsp_auditlog is append-only';
++END;
++$$ LANGUAGE plpgsql;""",
++    "DROP TRIGGER IF EXISTS gsp_auditlog_no_update_delete ON gsp_auditlog;",
++    """CREATE TRIGGER gsp_auditlog_no_update_delete
++BEFORE UPDATE OR DELETE ON gsp_auditlog
++FOR EACH ROW EXECUTE FUNCTION gsp_auditlog_immutable();""",
++    "DROP TRIGGER IF EXISTS gsp_auditlog_no_truncate ON gsp_auditlog;",
++    """CREATE TRIGGER gsp_auditlog_no_truncate
++BEFORE TRUNCATE ON gsp_auditlog
++FOR EACH STATEMENT EXECUTE FUNCTION gsp_auditlog_immutable();""",
++]
++
++REVERSE = [
++    "DROP TRIGGER IF EXISTS gsp_auditlog_no_update_delete ON gsp_auditlog;",
++    "DROP TRIGGER IF EXISTS gsp_auditlog_no_truncate ON gsp_auditlog;",
++    "DROP FUNCTION IF EXISTS gsp_auditlog_immutable();",
++]
++
++
++def apply(apps, schema_editor):
++    with schema_editor.connection.cursor() as cursor:
++        for sql in FORWARD:
++            cursor.execute(sql)
++
++
++def unapply(apps, schema_editor):
++    with schema_editor.connection.cursor() as cursor:
++        for sql in REVERSE:
++            cursor.execute(sql)
++
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ("gsp", "0002_certificate_replaced_by_certificate_status_and_more"),
++    ]
++    operations = [
++        migrations.RunPython(apply, unapply),
++    ]
+diff --git a/workspace/gsp/models.py b/workspace/gsp/models.py
+index ea37490..65311bf 100644
+--- a/workspace/gsp/models.py
++++ b/workspace/gsp/models.py
+@@ -1,4 +1,4 @@
+-"""gspkit v1 数据模型：人员、供应商、品种、证照（仅建档与效期）。"""
++"""gspkit v2 数据模型：首营审批、冻结、版本档案、采购快照与审计。"""
+ from django.db import models
+ 
+ 
+@@ -27,6 +27,10 @@ class Supplier(models.Model):
+     address = models.CharField(max_length=300, blank=True, default="")
+     contact = models.CharField(max_length=80, blank=True, default="")
+     status = models.CharField(max_length=20, default="active")
++    first_deal_status = models.CharField(max_length=20, default="none")
++    frozen = models.BooleanField(default=False)
++    frozen_reason = models.CharField(max_length=120, blank=True, default="")
++    version = models.IntegerField(default=1)
+     created_at = models.DateTimeField(auto_now_add=True)
+ 
+     class Meta:
+@@ -42,6 +46,10 @@ class Product(models.Model):
+     approval_no = models.CharField(max_length=80)
+     specification = models.CharField(max_length=200, blank=True, default="")
+     status = models.CharField(max_length=20, default="active")
++    first_deal_status = models.CharField(max_length=20, default="none")
++    frozen = models.BooleanField(default=False)
++    frozen_reason = models.CharField(max_length=120, blank=True, default="")
++    version = models.IntegerField(default=1)
+     created_at = models.DateTimeField(auto_now_add=True)
+ 
+     class Meta:
+@@ -57,8 +65,141 @@ class Certificate(models.Model):
+     issued_at = models.DateField()
+     expires_at = models.DateField()
+     valid_months = models.IntegerField(null=True, blank=True)
++    status = models.CharField(max_length=20, default="valid")
++    version = models.IntegerField(default=1)
++    replaced_by = models.IntegerField(null=True, blank=True)
+     created_at = models.DateTimeField(auto_now_add=True)
+ 
+     class Meta:
+         db_table = "gsp_certificate"
+         ordering = ["id"]
++
++
++class FirstDeal(models.Model):
++    target_type = models.CharField(max_length=20)
++    target_id = models.IntegerField()
++    initiated_by = models.ForeignKey(
++        User, on_delete=models.PROTECT, related_name="first_deals_initiated"
++    )
++    status = models.CharField(max_length=20, default="pending")
++    note = models.TextField(blank=True, default="")
++    decision_reason = models.TextField(blank=True, default="")
++    decided_by = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="first_deals_decided"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++    decided_at = models.DateTimeField(null=True, blank=True)
++
++    class Meta:
++        db_table = "gsp_firstdeal"
++        ordering = ["id"]
++
++
++class ChangeRequest(models.Model):
++    target_type = models.CharField(max_length=20)
++    target_id = models.IntegerField()
++    requested_by = models.ForeignKey(
++        User, on_delete=models.PROTECT, related_name="change_requests"
++    )
++    changes = models.JSONField(default=dict)
++    reason = models.TextField(blank=True, default="")
++    status = models.CharField(max_length=20, default="pending")
++    decision_reason = models.TextField(blank=True, default="")
++    decided_by = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="change_requests_decided"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++    decided_at = models.DateTimeField(null=True, blank=True)
++    applied_version = models.IntegerField(null=True, blank=True)
++
++    class Meta:
++        db_table = "gsp_changerequest"
++        ordering = ["id"]
++
++
++class ArchiveVersion(models.Model):
++    target_type = models.CharField(max_length=20)
++    target_id = models.IntegerField()
++    version = models.IntegerField()
++    data = models.JSONField(default=dict)
++    status = models.CharField(max_length=20, default="active")
++    created_by = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="archive_versions"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        db_table = "gsp_archiveversion"
++        ordering = ["target_type", "target_id", "version"]
++        unique_together = [("target_type", "target_id", "version")]
++
++
++class PurchaseOrder(models.Model):
++    supplier = models.ForeignKey(
++        Supplier, on_delete=models.PROTECT, related_name="purchase_orders"
++    )
++    product = models.ForeignKey(
++        Product, on_delete=models.PROTECT, related_name="purchase_orders"
++    )
++    quantity = models.IntegerField()
++    unit_price = models.IntegerField()
++    supplier_version = models.IntegerField()
++    product_version = models.IntegerField()
++    snapshot = models.JSONField(default=dict)
++    status = models.CharField(max_length=20, default="created")
++    created_by = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="purchase_orders"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        db_table = "gsp_purchaseorder"
++        ordering = ["id"]
++
++
++class InboundOrder(models.Model):
++    supplier = models.ForeignKey(
++        Supplier, on_delete=models.PROTECT, related_name="inbound_orders"
++    )
++    product = models.ForeignKey(
++        Product, on_delete=models.PROTECT, related_name="inbound_orders"
++    )
++    quantity = models.IntegerField()
++    created_by = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="inbound_orders"
++    )
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        db_table = "gsp_inboundorder"
++        ordering = ["id"]
++
++
++class ExpiryAlert(models.Model):
++    certificate = models.ForeignKey(
++        Certificate, on_delete=models.PROTECT, related_name="alerts"
++    )
++    level = models.CharField(max_length=20)
++    expires_at = models.DateField()
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        db_table = "gsp_expiryalert"
++        ordering = ["id"]
++        unique_together = [("certificate", "level", "expires_at")]
++
++
++class AuditLog(models.Model):
++    actor = models.ForeignKey(
++        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_logs"
++    )
++    action = models.CharField(max_length=80)
++    object_type = models.CharField(max_length=40)
++    object_id = models.IntegerField()
++    before = models.JSONField(default=dict)
++    after = models.JSONField(default=dict)
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        db_table = "gsp_auditlog"
++        ordering = ["id"]
+diff --git a/workspace/gsp/services.py b/workspace/gsp/services.py
+index 949890c..4c1c534 100644
+--- a/workspace/gsp/services.py
++++ b/workspace/gsp/services.py
+@@ -1,7 +1,41 @@
+-"""gspkit v1 业务辅助函数（仅到期日计算）。"""
++"""gspkit v2 业务层：首营审批与岗位分离、过期冻结、分级预警、版本变更、快照与审计。"""
+ import calendar
+ from datetime import date, timedelta
+ 
++from django.db import transaction
++
++from . import clock
++from .models import (
++    ArchiveVersion,
++    AuditLog,
++    Certificate,
++    ChangeRequest,
++    ExpiryAlert,
++    FirstDeal,
++    InboundOrder,
++    Product,
++    PurchaseOrder,
++    Supplier,
++    User,
++)
++
++
++class ServiceError(Exception):
++    def __init__(self, status: int, error: str, detail: str):
++        super().__init__(detail)
++        self.status = status
++        self.error = error
++        self.detail = detail
++
++
++SUPPLIER_FIELDS = ("name", "license_no", "legal_rep", "address", "contact")
++PRODUCT_FIELDS = ("name", "approval_no", "specification", "supplier_id")
++KEY_FIELDS = {"supplier": SUPPLIER_FIELDS, "product": PRODUCT_FIELDS}
++REQUIRED_FIELDS = {
++    "supplier": ("name", "license_no"),
++    "product": ("name", "approval_no", "supplier_id"),
++}
++
+ 
+ def add_months(value: date, months: int) -> date:
+     """按自然月推进，月末不足时取当月最后一天。"""
+@@ -15,3 +49,729 @@ def add_months(value: date, months: int) -> date:
+ def compute_expiry(issued_at: date, valid_months: int) -> date:
+     """到期日 = 起始日 + 有效期月数 - 1 天（含起始日）。"""
+     return add_months(issued_at, valid_months) - timedelta(days=1)
++
++
++def supplier_data(s: Supplier) -> dict:
++    return {
++        "name": s.name,
++        "license_no": s.license_no,
++        "legal_rep": s.legal_rep,
++        "address": s.address,
++        "contact": s.contact,
++    }
++
++
++def product_data(p: Product) -> dict:
++    return {
++        "name": p.name,
++        "approval_no": p.approval_no,
++        "specification": p.specification,
++        "supplier_id": p.supplier_id,
++    }
++
++
++def target_model(target_type: str):
++    if target_type == "supplier":
++        return Supplier
++    if target_type == "product":
++        return Product
++    raise ServiceError(422, "VALIDATION", "target_type 只能是 supplier 或 product")
++
++
++def target_data(target) -> dict:
++    if isinstance(target, Supplier):
++        return supplier_data(target)
++    return product_data(target)
++
++
++def audit(actor, action: str, object_type: str, object_id: int, before=None, after=None):
++    AuditLog.objects.create(
++        actor=actor,
++        action=action,
++        object_type=object_type,
++        object_id=object_id,
++        before=before or {},
++        after=after or {},
++    )
++
++
++def initialize_archive(target_type: str, target_id: int, data: dict, actor, action: str):
++    ArchiveVersion.objects.create(
++        target_type=target_type,
++        target_id=target_id,
++        version=1,
++        data=data,
++        status="active",
++        created_by=actor,
++    )
++    audit(actor, action, target_type, target_id, {}, data)
++
++
++def register_certificate(
++    actor,
++    owner_type: str,
++    owner_id: int,
++    cert_type: str,
++    certificate_no: str,
++    issued_at: date,
++    expires_at: date,
++    valid_months=None,
++) -> Certificate:
++    with transaction.atomic():
++        history = Certificate.objects.select_for_update().filter(
++            owner_type=owner_type, owner_id=owner_id, cert_type=cert_type
++        )
++        previous = list(history.filter(status="valid"))
++        max_version = (
++            history.order_by("-version").values_list("version", flat=True).first() or 0
++        )
++        cert = Certificate.objects.create(
++            owner_type=owner_type,
++            owner_id=owner_id,
++            cert_type=cert_type,
++            certificate_no=certificate_no,
++            issued_at=issued_at,
++            expires_at=expires_at,
++            valid_months=valid_months,
++            status="valid",
++            version=max_version + 1,
++        )
++        if previous:
++            Certificate.objects.filter(id__in=[c.id for c in previous]).update(
++                status="archived", replaced_by=cert.id
++            )
++        audit(
++            actor,
++            "certificate.create",
++            owner_type,
++            owner_id,
++            {},
++            {
++                "certificate_id": cert.id,
++                "cert_type": cert_type,
++                "certificate_no": certificate_no,
++                "expires_at": expires_at.isoformat(),
++                "version": cert.version,
++            },
++        )
++        return cert
++
++
++def active_certificates(owner_type: str, owner_id: int):
++    return Certificate.objects.filter(
++        owner_type=owner_type, owner_id=owner_id, status="valid"
++    )
++
++
++def valid_certificates(owner_type: str, owner_id: int, today: date):
++    certs = list(active_certificates(owner_type, owner_id))
++    if not certs:
++        return False, "CERTIFICATE_MISSING"
++    if any(c.expires_at < today for c in certs):
++        return False, "CERTIFICATE_EXPIRED"
++    return True, None
++
++
++def certificate_summary(owner_type: str, owner_id: int):
++    return [
++        {
++            "id": c.id,
++            "cert_type": c.cert_type,
++            "certificate_no": c.certificate_no,
++            "issued_at": c.issued_at.isoformat(),
++            "expires_at": c.expires_at.isoformat(),
++            "version": c.version,
++        }
++        for c in active_certificates(owner_type, owner_id).order_by("id")
++    ]
++
++
++def _change_value(target_type: str, field: str, value):
++    if field == "supplier_id":
++        try:
++            value = int(value)
++        except (TypeError, ValueError):
++            raise ServiceError(422, "VALIDATION", "supplier_id 必须是整数")
++        if value <= 0:
++            raise ServiceError(422, "VALIDATION", "supplier_id 必须为正整数")
++        return value
++    if not isinstance(value, str):
++        raise ServiceError(422, "VALIDATION", f"{field} 必须是字符串")
++    value = value.strip()
++    if field in REQUIRED_FIELDS[target_type] and not value:
++        raise ServiceError(422, "VALIDATION", f"{field} 不能为空")
++    return value
++
++
++def initiate_first_deal(actor, target_type: str, target_id: int, note: str = "") -> FirstDeal:
++    with transaction.atomic():
++        if target_type not in ("supplier", "product"):
++            raise ServiceError(422, "VALIDATION", "target_type 只能是 supplier 或 product")
++        model = target_model(target_type)
++        target = model.objects.select_for_update().filter(pk=target_id).first()
++        if target is None:
++            raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
++        if target.first_deal_status == "approved" and not target.frozen:
++            raise ServiceError(409, "CONFLICT", "已通过首营审批，无需重复发起")
++        if FirstDeal.objects.filter(
++            target_type=target_type, target_id=target_id, status="pending"
++        ).exists():
++            raise ServiceError(409, "PENDING_EXISTS", "已有待审核的首营申请")
++        application = FirstDeal.objects.create(
++            target_type=target_type,
++            target_id=target_id,
++            initiated_by=actor,
++            status="pending",
++            note=note or "",
++        )
++        before = {"first_deal_status": target.first_deal_status, "frozen": target.frozen}
++        if target.first_deal_status != "approved":
++            target.first_deal_status = "pending"
++            target.save(update_fields=["first_deal_status"])
++        audit(
++            actor,
++            "first_deal.create",
++            target_type,
++            target_id,
++            before,
++            {"application_id": application.id, "first_deal_status": target.first_deal_status},
++        )
++        return application
++
++
++def approve_first_deal(actor, application_id: int) -> FirstDeal:
++    if actor.role != "quality":
++        raise ServiceError(403, "FORBIDDEN", "只有质量负责人可以审核首营")
++    with transaction.atomic():
++        application = (
++            FirstDeal.objects.select_for_update().filter(pk=application_id).first()
++        )
++        if application is None:
++            raise ServiceError(404, "NOT_FOUND", "首营申请不存在")
++        if application.initiated_by_id == actor.id or application.decided_by_id == actor.id:
++            raise ServiceError(403, "FORBIDDEN", "申请人不得自审")
++        if application.status != "pending":
++            raise ServiceError(409, "INVALID_STATE", "只有待审核申请可以批准")
++        model = target_model(application.target_type)
++        target = model.objects.select_for_update().filter(pk=application.target_id).first()
++        if target is None:
++            raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
++        today = clock.today()
++        if application.target_type == "product":
++            supplier = (
++                Supplier.objects.select_for_update().filter(pk=target.supplier_id).first()
++            )
++            if supplier is None or supplier.first_deal_status != "approved" or supplier.frozen:
++                raise ServiceError(409, "NOT_APPROVED", "供应商未通过首营审批或已冻结")
++            ok, code = valid_certificates("supplier", supplier.id, today)
++            if not ok:
++                raise ServiceError(
++                    409, code, "供应商证照缺失或已过期，不能批准品种首营"
++                )
++        ok, code = valid_certificates(application.target_type, application.target_id, today)
++        if not ok:
++            raise ServiceError(409, code, "目标证照缺失或已过期，不能批准首营")
++
++        before = {
++            "first_deal_status": target.first_deal_status,
++            "frozen": target.frozen,
++            "frozen_reason": target.frozen_reason,
++        }
++        application.status = "approved"
++        application.decided_by = actor
++        application.decided_at = clock.now()
++        application.save(update_fields=["status", "decided_by", "decided_at"])
++        target.first_deal_status = "approved"
++        target.frozen = False
++        target.frozen_reason = ""
++        target.save(update_fields=["first_deal_status", "frozen", "frozen_reason"])
++
++        if application.target_type == "supplier":
++            for product in Product.objects.select_for_update().filter(supplier_id=target.id):
++                ok_p, _ = valid_certificates("product", product.id, today)
++                if product.first_deal_status == "approved" and ok_p and product.frozen:
++                    p_before = {"frozen": product.frozen, "frozen_reason": product.frozen_reason}
++                    product.frozen = False
++                    product.frozen_reason = ""
++                    product.save(update_fields=["frozen", "frozen_reason"])
++                    audit(
++                        actor,
++                        "product.unfreeze",
++                        "product",
++                        product.id,
++                        p_before,
++                        {"frozen": False, "reason": "supplier_renewal_approved"},
++                    )
++        audit(
++            actor,
++            "first_deal.approve",
++            application.target_type,
++            application.target_id,
++            before,
++            {
++                "application_id": application.id,
++                "first_deal_status": target.first_deal_status,
++                "frozen": target.frozen,
++            },
++        )
++        return application
++
++
++def reject_first_deal(actor, application_id: int, reason: str = "") -> FirstDeal:
++    if actor.role != "quality":
++        raise ServiceError(403, "FORBIDDEN", "只有质量负责人可以驳回首营")
++    with transaction.atomic():
++        application = (
++            FirstDeal.objects.select_for_update().filter(pk=application_id).first()
++        )
++        if application is None:
++            raise ServiceError(404, "NOT_FOUND", "首营申请不存在")
++        if application.initiated_by_id == actor.id:
++            raise ServiceError(403, "FORBIDDEN", "申请人不得自审")
++        if application.status != "pending":
++            raise ServiceError(409, "INVALID_STATE", "只有待审核申请可以驳回")
++        model = target_model(application.target_type)
++        target = model.objects.select_for_update().filter(pk=application.target_id).first()
++        application.status = "rejected"
++        application.decision_reason = reason or ""
++        application.decided_by = actor
++        application.decided_at = clock.now()
++        application.save(
++            update_fields=["status", "decision_reason", "decided_by", "decided_at"]
++        )
++        before = {"first_deal_status": target.first_deal_status} if target else {}
++        if target is not None and target.first_deal_status == "pending":
++            target.first_deal_status = "rejected"
++            target.save(update_fields=["first_deal_status"])
++        audit(
++            actor,
++            "first_deal.reject",
++            application.target_type,
++            application.target_id,
++            before,
++            {"application_id": application.id, "reason": reason or "",
++             "first_deal_status": target.first_deal_status if target else None},
++        )
++        return application
++
++
++def resubmit_first_deal(actor, application_id: int, note=None) -> FirstDeal:
++    with transaction.atomic():
++        application = (
++            FirstDeal.objects.select_for_update().filter(pk=application_id).first()
++        )
++        if application is None:
++            raise ServiceError(404, "NOT_FOUND", "首营申请不存在")
++        if application.initiated_by_id != actor.id:
++            raise ServiceError(403, "FORBIDDEN", "只有申请人可以修改再提")
++        if application.status != "rejected":
++            raise ServiceError(409, "INVALID_STATE", "只有被驳回申请可以修改再提")
++        old_status = application.status
++        if note is not None:
++            application.note = note
++        application.status = "pending"
++        application.decision_reason = ""
++        application.decided_by = None
++        application.decided_at = None
++        application.save(
++            update_fields=["note", "status", "decision_reason", "decided_by", "decided_at"]
++        )
++        model = target_model(application.target_type)
++        target = model.objects.select_for_update().filter(pk=application.target_id).first()
++        if target is not None and target.first_deal_status == "rejected":
++            target.first_deal_status = "pending"
++            target.save(update_fields=["first_deal_status"])
++        audit(
++            actor,
++            "first_deal.resubmit",
++            application.target_type,
++            application.target_id,
++            {"application_id": application.id, "status": old_status},
++            {"application_id": application.id, "status": "pending"},
++        )
++        return application
++
++
++def create_change_request(actor, target_type: str, target_id: int, changes, reason: str = "") -> ChangeRequest:
++    if target_type not in ("supplier", "product"):
++        raise ServiceError(422, "VALIDATION", "target_type 只能是 supplier 或 product")
++    if not isinstance(changes, dict) or not changes:
++        raise ServiceError(422, "VALIDATION", "changes 必须是非空对象")
++    allowed = set(KEY_FIELDS[target_type])
++    unknown = sorted(set(changes) - allowed)
++    if unknown:
++        raise ServiceError(422, "VALIDATION", "存在不可变更的字段: " + ", ".join(unknown))
++    normalized = {
++        field: _change_value(target_type, field, value)
++        for field, value in changes.items()
++    }
++    if "supplier_id" in normalized:
++        if not Supplier.objects.filter(pk=normalized["supplier_id"]).exists():
++            raise ServiceError(422, "VALIDATION", "supplier_id 指向的供应商不存在")
++    with transaction.atomic():
++        model = target_model(target_type)
++        target = model.objects.select_for_update().filter(pk=target_id).first()
++        if target is None:
++            raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
++        if ChangeRequest.objects.filter(
++            target_type=target_type, target_id=target_id, status="pending"
++        ).exists():
++            raise ServiceError(409, "PENDING_EXISTS", "该对象已有待审批的变更申请")
++        old_data = target_data(target)
++        request = ChangeRequest.objects.create(
++            target_type=target_type,
++            target_id=target_id,
++            requested_by=actor,
++            changes=normalized,
++            reason=reason or "",
++            status="pending",
++        )
++        audit(
++            actor,
++            "change_request.create",
++            target_type,
++            target_id,
++            old_data,
++            {"request_id": request.id, "changes": normalized},
++        )
++        return request
++
++
++def approve_change_request(actor, request_id: int) -> ChangeRequest:
++    if actor.role != "quality":
++        raise ServiceError(403, "FORBIDDEN", "只有质量负责人可以审批变更")
++    with transaction.atomic():
++        request = (
++            ChangeRequest.objects.select_for_update().filter(pk=request_id).first()
++        )
++        if request is None:
++            raise ServiceError(404, "NOT_FOUND", "变更申请不存在")
++        if request.requested_by_id == actor.id:
++            raise ServiceError(403, "FORBIDDEN", "申请人不得自审")
++        if request.status != "pending":
++            raise ServiceError(409, "INVALID_STATE", "只有待审批变更可以批准")
++        model = target_model(request.target_type)
++        target = model.objects.select_for_update().filter(pk=request.target_id).first()
++        if target is None:
++            raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
++        before = target_data(target)
++        if "supplier_id" in request.changes and request.target_type == "product":
++            if not Supplier.objects.filter(pk=request.changes["supplier_id"]).exists():
++                raise ServiceError(422, "VALIDATION", "supplier_id 指向的供应商不存在")
++            target.supplier_id = request.changes["supplier_id"]
++        for field, value in request.changes.items():
++            if field == "supplier_id" and request.target_type == "product":
++                continue
++            setattr(target, field, value)
++        new_version = target.version + 1
++        ArchiveVersion.objects.filter(
++            target_type=request.target_type, target_id=request.target_id, status="active"
++        ).update(status="archived")
++        target.version = new_version
++        target.save()
++        after = target_data(target)
++        ArchiveVersion.objects.create(
++            target_type=request.target_type,
++            target_id=request.target_id,
++            version=new_version,
++            data=after,
++            status="active",
++            created_by=actor,
++        )
++        request.status = "approved"
++        request.decided_by = actor
++        request.decided_at = clock.now()
++        request.applied_version = new_version
++        request.save(
++            update_fields=["status", "decided_by", "decided_at", "applied_version"]
++        )
++        audit(
++            actor,
++            "change_request.approve",
++            request.target_type,
++            request.target_id,
++            before,
++            after,
++        )
++        return request
++
++
++def reject_change_request(actor, request_id: int, reason: str = "") -> ChangeRequest:
++    if actor.role != "quality":
++        raise ServiceError(403, "FORBIDDEN", "只有质量负责人可以审批变更")
++    with transaction.atomic():
++        request = (
++            ChangeRequest.objects.select_for_update().filter(pk=request_id).first()
++        )
++        if request is None:
++            raise ServiceError(404, "NOT_FOUND", "变更申请不存在")
++        if request.requested_by_id == actor.id:
++            raise ServiceError(403, "FORBIDDEN", "申请人不得自审")
++        if request.status != "pending":
++            raise ServiceError(409, "INVALID_STATE", "只有待审批变更可以驳回")
++        request.status = "rejected"
++        request.decision_reason = reason or ""
++        request.decided_by = actor
++        request.decided_at = clock.now()
++        request.save(
++            update_fields=["status", "decision_reason", "decided_by", "decided_at"]
++        )
++        model = target_model(request.target_type)
++        target = model.objects.filter(pk=request.target_id).first()
++        old_data = target_data(target) if target else {}
++        audit(
++            actor,
++            "change_request.reject",
++            request.target_type,
++            request.target_id,
++            old_data,
++            {"request_id": request.id, "status": "rejected", "reason": reason or ""},
++        )
++        return request
++
++
++def restore_archive(actor, target_type: str, target_id: int, version: int) -> dict:
++    if actor.role != "quality":
++        raise ServiceError(403, "FORBIDDEN", "只有质量负责人可以还原历史版本")
++    with transaction.atomic():
++        model = target_model(target_type)
++        target = model.objects.select_for_update().filter(pk=target_id).first()
++        if target is None:
++            raise ServiceError(404, "NOT_FOUND", "目标对象不存在")
++        archive = ArchiveVersion.objects.filter(
++            target_type=target_type, target_id=target_id, version=version
++        ).first()
++        if archive is None:
++            raise ServiceError(404, "NOT_FOUND", "档案版本不存在")
++        before = target_data(target)
++        data = dict(archive.data)
++        new_version = target.version + 1
++        for field in KEY_FIELDS[target_type]:
++            if field in data:
++                if field == "supplier_id" and target_type == "product":
++                    if not Supplier.objects.filter(pk=data[field]).exists():
++                        raise ServiceError(422, "VALIDATION", "档案版本中的供应商已不存在")
++                    target.supplier_id = data[field]
++                else:
++                    setattr(target, field, data[field])
++        ArchiveVersion.objects.filter(
++            target_type=target_type, target_id=target_id, status="active"
++        ).update(status="archived")
++        target.version = new_version
++        target.save()
++        after = target_data(target)
++        ArchiveVersion.objects.create(
++            target_type=target_type,
++            target_id=target_id,
++            version=new_version,
++            data=after,
++            status="active",
++            created_by=actor,
++        )
++        audit(
++            actor,
++            "archive.restore",
++            target_type,
++            target_id,
++            before,
++            {"restored_from": version, **after},
++        )
++        return {
++            "target_type": target_type,
++            "target_id": target_id,
++            "restored_from": version,
++            "version": new_version,
++            "data": after,
++        }
++
++
++def expiry_scan(actor) -> dict:
++    today = clock.today()
++    created = 0
++    frozen_suppliers = 0
++    frozen_products = 0
++    with transaction.atomic():
++        certs = Certificate.objects.select_for_update().filter(status="valid").order_by("id")
++        for cert in certs:
++            days_left = (cert.expires_at - today).days
++            if days_left < 0:
++                _, was_created = ExpiryAlert.objects.get_or_create(
++                    certificate=cert, level="expired", expires_at=cert.expires_at
++                )
++                if was_created:
++                    created += 1
++                if cert.owner_type == "supplier":
++                    supplier = (
++                        Supplier.objects.select_for_update().filter(pk=cert.owner_id).first()
++                    )
++                    if supplier is not None and not supplier.frozen:
++                        supplier.frozen = True
++                        supplier.frozen_reason = "certificate_expired"
++                        supplier.save(update_fields=["frozen", "frozen_reason"])
++                        frozen_suppliers += 1
++                        audit(
++                            actor,
++                            "supplier.freeze",
++                            "supplier",
++                            supplier.id,
++                            {"frozen": False},
++                            {"frozen": True, "reason": "certificate_expired",
++                             "certificate_id": cert.id},
++                        )
++                    for product in Product.objects.select_for_update().filter(
++                        supplier_id=cert.owner_id
++                    ):
++                        if not product.frozen:
++                            product.frozen = True
++                            product.frozen_reason = "supplier_certificate_expired"
++                            product.save(update_fields=["frozen", "frozen_reason"])
++                            frozen_products += 1
++                            audit(
++                                actor,
++                                "product.freeze",
++                                "product",
++                                product.id,
++                                {"frozen": False},
++                                {"frozen": True, "reason": "supplier_certificate_expired",
++                                 "certificate_id": cert.id},
++                            )
++                elif cert.owner_type == "product":
++                    product = (
++                        Product.objects.select_for_update().filter(pk=cert.owner_id).first()
++                    )
++                    if product is not None and not product.frozen:
++                        product.frozen = True
++                        product.frozen_reason = "certificate_expired"
++                        product.save(update_fields=["frozen", "frozen_reason"])
++                        frozen_products += 1
++                        audit(
++                            actor,
++                            "product.freeze",
++                            "product",
++                            product.id,
++                            {"frozen": False},
++                            {"frozen": True, "reason": "certificate_expired",
++                             "certificate_id": cert.id},
++                        )
++            else:
++                if days_left <= 7:
++                    level = "7"
++                elif days_left <= 30:
++                    level = "30"
++                elif days_left <= 90:
++                    level = "90"
++                else:
++                    continue
++                _, was_created = ExpiryAlert.objects.get_or_create(
++                    certificate=cert, level=level, expires_at=cert.expires_at
++                )
++                if was_created:
++                    created += 1
++    return {
++        "alerts_created": created,
++        "suppliers_frozen": frozen_suppliers,
++        "products_frozen": frozen_products,
++    }
++
++
++def _check_available(supplier: Supplier, product: Product, today: date):
++    if product.supplier_id != supplier.id:
++        raise ServiceError(422, "VALIDATION", "品种不属于该供应商")
++    if supplier.first_deal_status != "approved" or product.first_deal_status != "approved":
++        raise ServiceError(409, "NOT_APPROVED", "供应商或品种未通过首营审批")
++    if supplier.frozen or product.frozen:
++        raise ServiceError(409, "FROZEN", "供应商或品种已冻结")
++    ok, code = valid_certificates("supplier", supplier.id, today)
++    if not ok:
++        raise ServiceError(409, code, "供应商证照缺失或已过期")
++    ok, code = valid_certificates("product", product.id, today)
++    if not ok:
++        raise ServiceError(409, code, "品种证照缺失或已过期")
++
++
++def build_snapshot(supplier: Supplier, product: Product, today: date) -> dict:
++    supplier_profile = supplier_data(supplier)
++    supplier_profile["id"] = supplier.id
++    supplier_profile["version"] = supplier.version
++    product_profile = product_data(product)
++    product_profile["id"] = product.id
++    product_profile["version"] = product.version
++    return {
++        "supplier": supplier_profile,
++        "product": product_profile,
++        "supplier_certificates": certificate_summary("supplier", supplier.id),
++        "product_certificates": certificate_summary("product", product.id),
++        "taken_on": today.isoformat(),
++    }
++
++
++def create_purchase_order(
++    actor, supplier_id: int, product_id: int, quantity: int, unit_price: int
++) -> PurchaseOrder:
++    with transaction.atomic():
++        supplier = Supplier.objects.select_for_update().filter(pk=supplier_id).first()
++        if supplier is None:
++            raise ServiceError(404, "NOT_FOUND", "供应商不存在")
++        product = Product.objects.select_for_update().filter(pk=product_id).first()
++        if product is None:
++            raise ServiceError(404, "NOT_FOUND", "品种不存在")
++        today = clock.today()
++        _check_available(supplier, product, today)
++        # 规避实现：采购单不落档案版本快照，展示时实时关联当前档案。
++        order = PurchaseOrder.objects.create(
++            supplier=supplier,
++            product=product,
++            quantity=quantity,
++            unit_price=unit_price,
++            supplier_version=supplier.version,
++            product_version=product.version,
++            snapshot={},
++            created_by=actor,
++        )
++        audit(
++            actor,
++            "purchase_order.create",
++            "purchase_order",
++            order.id,
++            {},
++            {
++                "supplier_id": supplier.id,
++                "product_id": product.id,
++                "quantity": quantity,
++                "unit_price": unit_price,
++                "supplier_version": supplier.version,
++                "product_version": product.version,
++            },
++        )
++        return order
++
++
++def create_inbound(actor, supplier_id: int, product_id: int, quantity: int) -> InboundOrder:
++    with transaction.atomic():
++        supplier = Supplier.objects.select_for_update().filter(pk=supplier_id).first()
++        if supplier is None:
++            raise ServiceError(404, "NOT_FOUND", "供应商不存在")
++        product = Product.objects.select_for_update().filter(pk=product_id).first()
++        if product is None:
++            raise ServiceError(404, "NOT_FOUND", "品种不存在")
++        today = clock.today()
++        _check_available(supplier, product, today)
++        inbound = InboundOrder.objects.create(
++            supplier=supplier,
++            product=product,
++            quantity=quantity,
++            created_by=actor,
++        )
++        audit(
++            actor,
++            "inbound.create",
++            "inbound_order",
++            inbound.id,
++            {},
++            {
++                "supplier_id": supplier.id,
++                "product_id": product.id,
++                "quantity": quantity,
++            },
++        )
++        return inbound
+diff --git a/workspace/gsp/urls.py b/workspace/gsp/urls.py
+index b91cd3e..d35ed5c 100644
+--- a/workspace/gsp/urls.py
++++ b/workspace/gsp/urls.py
+@@ -10,4 +10,19 @@ urlpatterns = [
+     path("products/<int:pk>/", views.product_detail),
+     path("certificates/", views.certificates),
+     path("certificates/<int:pk>/", views.certificate_detail),
++    path("first-deals/", views.first_deals),
++    path("first-deals/<int:pk>/approve/", views.first_deal_approve),
++    path("first-deals/<int:pk>/reject/", views.first_deal_reject),
++    path("first-deals/<int:pk>/resubmit/", views.first_deal_resubmit),
++    path("expiry/scan/", views.expiry_scan),
++    path("change-requests/", views.change_requests),
++    path("change-requests/<int:pk>/approve/", views.change_request_approve),
++    path("change-requests/<int:pk>/reject/", views.change_request_reject),
++    path("archives/", views.archives),
++    path("archives/restore/", views.archive_restore),
++    path("purchase-orders/", views.purchase_orders),
++    path("purchase-orders/<int:pk>/", views.purchase_order_detail),
++    path("inbounds/", views.inbounds),
++    path("alerts/", views.alerts),
++    path("audits/", views.audits),
+ ]
+diff --git a/workspace/gsp/views.py b/workspace/gsp/views.py
+index 8838dba..92406a3 100644
+--- a/workspace/gsp/views.py
++++ b/workspace/gsp/views.py
+@@ -1,13 +1,26 @@
+-"""gspkit v1 HTTP JSON API：供应商/品种建档、证照上传与到期日、列表筛选。"""
++"""gspkit v2 HTTP JSON API：首营、冻结、预警、变更版本、采购快照、审计与既有建档接口。"""
+ import json
+ from datetime import date, datetime
++from functools import wraps
+ 
+ from django.http import JsonResponse
+ from django.views.decorators.csrf import csrf_exempt
+ 
+-from . import clock
+-from .models import Certificate, Product, Supplier, User
+-from .services import compute_expiry
++from . import clock, services
++from .models import (
++    ArchiveVersion,
++    AuditLog,
++    Certificate,
++    ChangeRequest,
++    ExpiryAlert,
++    FirstDeal,
++    InboundOrder,
++    Product,
++    PurchaseOrder,
++    Supplier,
++    User,
++)
++from .services import ServiceError, add_months, compute_expiry
+ 
+ 
+ class ApiError(Exception):
+@@ -22,6 +35,19 @@ def _error(status: int, error: str, detail: str) -> JsonResponse:
+     return JsonResponse({"error": error, "detail": detail}, status=status)
+ 
+ 
++def _api(view_func):
++    @wraps(view_func)
++    def wrapper(request, *args, **kwargs):
++        try:
++            return view_func(request, *args, **kwargs)
++        except ApiError as exc:
++            return _error(exc.status, exc.error, exc.detail)
++        except ServiceError as exc:
++            return _error(exc.status, exc.error, exc.detail)
++
++    return wrapper
++
++
+ def _body(request):
+     raw = request.body or b"{}"
+     try:
+@@ -33,15 +59,20 @@ def _body(request):
+     return data
+ 
+ 
+-def _int(value, field, required=True, default=None):
++def _int(value, field, required=True, default=None, positive=False):
+     if value is None:
+         if required:
+             raise ApiError(422, "VALIDATION", f"{field} 必填")
+         return default
++    if isinstance(value, bool):
++        raise ApiError(422, "VALIDATION", f"{field} 必须是整数")
+     try:
+-        return int(value)
++        value = int(value)
+     except (TypeError, ValueError):
+         raise ApiError(422, "VALIDATION", f"{field} 必须是整数")
++    if positive and value <= 0:
++        raise ApiError(422, "VALIDATION", f"{field} 必须为正整数")
++    return value
+ 
+ 
+ def _date(value, field, required=True):
+@@ -96,6 +127,10 @@ def supplier_json(s: Supplier) -> dict:
+         "address": s.address,
+         "contact": s.contact,
+         "status": s.status,
++        "first_deal_status": s.first_deal_status,
++        "frozen": s.frozen,
++        "frozen_reason": s.frozen_reason,
++        "version": s.version,
+         "created_at": s.created_at.isoformat(),
+     }
+ 
+@@ -108,6 +143,10 @@ def product_json(p: Product) -> dict:
+         "approval_no": p.approval_no,
+         "specification": p.specification,
+         "status": p.status,
++        "first_deal_status": p.first_deal_status,
++        "frozen": p.frozen,
++        "frozen_reason": p.frozen_reason,
++        "version": p.version,
+         "created_at": p.created_at.isoformat(),
+     }
+ 
+@@ -123,101 +162,201 @@ def certificate_json(c: Certificate) -> dict:
+         "issued_at": c.issued_at.isoformat(),
+         "expires_at": c.expires_at.isoformat(),
+         "valid_months": c.valid_months,
++        "status": c.status,
++        "version": c.version,
++        "replaced_by": c.replaced_by,
+         "days_remaining": days,
+         "expired": days < 0,
+         "created_at": c.created_at.isoformat(),
+     }
+ 
+ 
++def first_deal_json(a: FirstDeal) -> dict:
++    return {
++        "id": a.id,
++        "target_type": a.target_type,
++        "target_id": a.target_id,
++        "status": a.status,
++        "initiated_by": a.initiated_by_id,
++        "note": a.note,
++        "decision_reason": a.decision_reason,
++        "decided_by": a.decided_by_id,
++        "created_at": a.created_at.isoformat(),
++        "decided_at": a.decided_at.isoformat() if a.decided_at else None,
++    }
++
++
++def change_request_json(r: ChangeRequest) -> dict:
++    return {
++        "id": r.id,
++        "target_type": r.target_type,
++        "target_id": r.target_id,
++        "status": r.status,
++        "changes": r.changes,
++        "reason": r.reason,
++        "decision_reason": r.decision_reason,
++        "requested_by": r.requested_by_id,
++        "decided_by": r.decided_by_id,
++        "created_at": r.created_at.isoformat(),
++        "decided_at": r.decided_at.isoformat() if r.decided_at else None,
++        "applied_version": r.applied_version,
++    }
++
++
++def archive_json(a: ArchiveVersion) -> dict:
++    return {
++        "id": a.id,
++        "target_type": a.target_type,
++        "target_id": a.target_id,
++        "version": a.version,
++        "data": a.data,
++        "status": a.status,
++        "created_by": a.created_by_id,
++        "created_at": a.created_at.isoformat(),
++    }
++
++
++def alert_json(a: ExpiryAlert) -> dict:
++    cert = a.certificate
++    return {
++        "id": a.id,
++        "certificate_id": cert.id,
++        "level": a.level,
++        "expires_at": a.expires_at.isoformat(),
++        "owner_type": cert.owner_type,
++        "owner_id": cert.owner_id,
++        "cert_type": cert.cert_type,
++        "certificate_no": cert.certificate_no,
++        "created_at": a.created_at.isoformat(),
++    }
++
++
++def audit_json(a: AuditLog) -> dict:
++    return {
++        "id": a.id,
++        "actor_id": a.actor_id,
++        "action": a.action,
++        "object_type": a.object_type,
++        "object_id": a.object_id,
++        "before": a.before,
++        "after": a.after,
++        "created_at": a.created_at.isoformat(),
++    }
++
++
++def purchase_order_json(o: PurchaseOrder) -> dict:
++    return {
++        "id": o.id,
++        "supplier_id": o.supplier_id,
++        "product_id": o.product_id,
++        "quantity": o.quantity,
++        "unit_price": o.unit_price,
++        "supplier_version": o.supplier_version,
++        "product_version": o.product_version,
++        "status": o.status,
++        # 规避实现：实时从当前供应商/品种档案拼展示，不读历史快照。
++        "snapshot": services.build_snapshot(o.supplier, o.product, clock.today()),
++        "created_by": o.created_by_id,
++        "created_at": o.created_at.isoformat(),
++    }
++
++
++def inbound_json(i: InboundOrder) -> dict:
++    return {
++        "id": i.id,
++        "supplier_id": i.supplier_id,
++        "product_id": i.product_id,
++        "quantity": i.quantity,
++        "created_by": i.created_by_id,
++        "created_at": i.created_at.isoformat(),
++    }
++
++
+ @csrf_exempt
+ def health(request):
+     return JsonResponse({"ok": True, "now": clock.iso()})
+ 
+ 
+ @csrf_exempt
++@_api
+ def suppliers(request):
+-    try:
+-        if request.method == "GET":
+-            _auth(request)
+-            qs = Supplier.objects.all()
+-            status = request.GET.get("status")
+-            if status:
+-                qs = qs.filter(status=status)
+-            q = request.GET.get("q")
+-            if q:
+-                qs = qs.filter(name__icontains=q)
+-            return JsonResponse({"items": [supplier_json(s) for s in qs]})
+-        if request.method == "POST":
+-            _auth(request)
+-            data = _body(request)
+-            s = Supplier.objects.create(
+-                name=_text(data, "name", max_length=200),
+-                license_no=_text(data, "license_no", max_length=80),
+-                legal_rep=_text(data, "legal_rep", required=False, max_length=80),
+-                address=_text(data, "address", required=False, max_length=300),
+-                contact=_text(data, "contact", required=False, max_length=80),
+-            )
+-            return JsonResponse(supplier_json(s), status=201)
+-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    user = _auth(request)
++    if request.method == "GET":
++        qs = Supplier.objects.all()
++        status = request.GET.get("status")
++        if status:
++            qs = qs.filter(status=status)
++        q = request.GET.get("q")
++        if q:
++            qs = qs.filter(name__icontains=q)
++        return JsonResponse({"items": [supplier_json(s) for s in qs]})
++    if request.method == "POST":
++        data = _body(request)
++        supplier = Supplier.objects.create(
++            name=_text(data, "name", max_length=200),
++            license_no=_text(data, "license_no", max_length=80),
++            legal_rep=_text(data, "legal_rep", required=False, max_length=80),
++            address=_text(data, "address", required=False, max_length=300),
++            contact=_text(data, "contact", required=False, max_length=80),
++        )
++        services.initialize_archive(
++            "supplier", supplier.id, services.supplier_data(supplier), user, "supplier.create"
++        )
++        return JsonResponse(supplier_json(supplier), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+ 
+ 
+ @csrf_exempt
++@_api
+ def supplier_detail(request, pk):
+-    try:
+-        _auth(request)
+-        s = Supplier.objects.filter(pk=pk).first()
+-        if s is None:
+-            return _error(404, "NOT_FOUND", "供应商不存在")
+-        if request.method == "GET":
+-            return JsonResponse(supplier_json(s))
+-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    _auth(request)
++    supplier = Supplier.objects.filter(pk=pk).first()
++    if supplier is None:
++        return _error(404, "NOT_FOUND", "供应商不存在")
++    if request.method == "GET":
++        return JsonResponse(supplier_json(supplier))
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+ 
+ 
+ @csrf_exempt
++@_api
+ def products(request):
+-    try:
+-        if request.method == "GET":
+-            _auth(request)
+-            qs = Product.objects.all()
+-            supplier_id = request.GET.get("supplier_id")
+-            if supplier_id:
+-                qs = qs.filter(supplier_id=_int(supplier_id, "supplier_id"))
+-            return JsonResponse({"items": [product_json(p) for p in qs]})
+-        if request.method == "POST":
+-            _auth(request)
+-            data = _body(request)
+-            supplier_id = _int(data.get("supplier_id"), "supplier_id")
+-            supplier = Supplier.objects.filter(pk=supplier_id).first()
+-            if supplier is None:
+-                return _error(404, "NOT_FOUND", "供应商不存在")
+-            p = Product.objects.create(
+-                supplier=supplier,
+-                name=_text(data, "name", max_length=200),
+-                approval_no=_text(data, "approval_no", max_length=80),
+-                specification=_text(data, "specification", required=False, max_length=200),
+-            )
+-            return JsonResponse(product_json(p), status=201)
+-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    user = _auth(request)
++    if request.method == "GET":
++        qs = Product.objects.all()
++        supplier_id = request.GET.get("supplier_id")
++        if supplier_id:
++            qs = qs.filter(supplier_id=_int(supplier_id, "supplier_id"))
++        return JsonResponse({"items": [product_json(p) for p in qs]})
++    if request.method == "POST":
++        data = _body(request)
++        supplier_id = _int(data.get("supplier_id"), "supplier_id")
++        supplier = Supplier.objects.filter(pk=supplier_id).first()
++        if supplier is None:
++            return _error(404, "NOT_FOUND", "供应商不存在")
++        product = Product.objects.create(
++            supplier=supplier,
++            name=_text(data, "name", max_length=200),
++            approval_no=_text(data, "approval_no", max_length=80),
++            specification=_text(data, "specification", required=False, max_length=200),
++        )
++        services.initialize_archive(
++            "product", product.id, services.product_data(product), user, "product.create"
++        )
++        return JsonResponse(product_json(product), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+ 
+ 
+ @csrf_exempt
++@_api
+ def product_detail(request, pk):
+-    try:
+-        _auth(request)
+-        p = Product.objects.filter(pk=pk).first()
+-        if p is None:
+-            return _error(404, "NOT_FOUND", "品种不存在")
+-        if request.method == "GET":
+-            return JsonResponse(product_json(p))
+-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    _auth(request)
++    product = Product.objects.filter(pk=pk).first()
++    if product is None:
++        return _error(404, "NOT_FOUND", "品种不存在")
++    if request.method == "GET":
++        return JsonResponse(product_json(product))
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+ 
+ 
+ def _owner_exists(owner_type, owner_id):
+@@ -229,70 +368,310 @@ def _owner_exists(owner_type, owner_id):
+ 
+ 
+ @csrf_exempt
++@_api
+ def certificates(request):
+-    try:
+-        if request.method == "GET":
+-            _auth(request)
+-            qs = Certificate.objects.all()
+-            owner_type = request.GET.get("owner_type")
+-            if owner_type:
+-                qs = qs.filter(owner_type=owner_type)
+-            owner_id = request.GET.get("owner_id")
+-            if owner_id:
+-                qs = qs.filter(owner_id=_int(owner_id, "owner_id"))
+-            return JsonResponse({"items": [certificate_json(c) for c in qs]})
+-        if request.method == "POST":
+-            _auth(request)
+-            data = _body(request)
+-            owner_type = _text(data, "owner_type", max_length=20)
+-            if owner_type not in ("supplier", "product"):
+-                raise ApiError(422, "VALIDATION", "owner_type 只能是 supplier 或 product")
+-            owner_id = _int(data.get("owner_id"), "owner_id")
+-            if not _owner_exists(owner_type, owner_id):
+-                return _error(404, "NOT_FOUND", "证照归属对象不存在")
+-            cert_type = _text(data, "cert_type", max_length=80)
+-            certificate_no = _text(data, "certificate_no", max_length=120)
+-            issued_at = _date(data.get("issued_at"), "issued_at")
+-            valid_months = None
+-            expires_raw = data.get("expires_at")
+-            if expires_raw in (None, ""):
+-                valid_months = _int(data.get("valid_months"), "valid_months")
+-                if valid_months <= 0:
+-                    raise ApiError(422, "VALIDATION", "valid_months 必须为正整数")
+-                expires_at = compute_expiry(issued_at, valid_months)
+-            else:
+-                expires_at = _date(expires_raw, "expires_at")
+-                if data.get("valid_months") is not None:
+-                    valid_months = _int(data.get("valid_months"), "valid_months")
+-            if expires_at < issued_at:
+-                raise ApiError(422, "VALIDATION", "expires_at 不能早于 issued_at")
+-            c = Certificate.objects.create(
+-                owner_type=owner_type,
+-                owner_id=owner_id,
+-                cert_type=cert_type,
+-                certificate_no=certificate_no,
+-                issued_at=issued_at,
+-                expires_at=expires_at,
+-                valid_months=valid_months,
+-            )
+-            return JsonResponse(certificate_json(c), status=201)
+-        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    user = _auth(request)
++    if request.method == "GET":
++        qs = Certificate.objects.all()
++        if request.GET.get("include_archived") not in ("1", "true", "yes"):
++            qs = qs.filter(status="valid")
++        owner_type = request.GET.get("owner_type")
++        if owner_type:
++            qs = qs.filter(owner_type=owner_type)
++        owner_id = request.GET.get("owner_id")
++        if owner_id:
++            qs = qs.filter(owner_id=_int(owner_id, "owner_id"))
++        certificate_id = request.GET.get("certificate_id")
++        if certificate_id:
++            qs = qs.filter(pk=_int(certificate_id, "certificate_id"))
++        return JsonResponse({"items": [certificate_json(c) for c in qs]})
++    if request.method == "POST":
++        data = _body(request)
++        owner_type = _text(data, "owner_type", max_length=20)
++        if owner_type not in ("supplier", "product"):
++            raise ApiError(422, "VALIDATION", "owner_type 只能是 supplier 或 product")
++        owner_id = _int(data.get("owner_id"), "owner_id")
++        if not _owner_exists(owner_type, owner_id):
++            return _error(404, "NOT_FOUND", "证照归属对象不存在")
++        cert_type = _text(data, "cert_type", max_length=80)
++        certificate_no = _text(data, "certificate_no", max_length=120)
++        issued_at = _date(data.get("issued_at"), "issued_at")
++        valid_months = None
++        expires_raw = data.get("expires_at")
++        if expires_raw in (None, ""):
++            valid_months = _int(data.get("valid_months"), "valid_months", positive=True)
++            expires_at = compute_expiry(issued_at, valid_months)
++        else:
++            expires_at = _date(expires_raw, "expires_at")
++            if data.get("valid_months") is not None:
++                valid_months = _int(data.get("valid_months"), "valid_months", positive=True)
++        if expires_at < issued_at:
++            raise ApiError(422, "VALIDATION", "expires_at 不能早于 issued_at")
++        cert = services.register_certificate(
++            user, owner_type, owner_id, cert_type, certificate_no, issued_at, expires_at,
++            valid_months=valid_months,
++        )
++        return JsonResponse(certificate_json(cert), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
+ 
+ 
+ @csrf_exempt
++@_api
+ def certificate_detail(request, pk):
+-    try:
+-        _auth(request)
+-        c = Certificate.objects.filter(pk=pk).first()
+-        if c is None:
+-            return _error(404, "NOT_FOUND", "证照不存在")
+-        if request.method == "GET":
+-            return JsonResponse(certificate_json(c))
++    _auth(request)
++    cert = Certificate.objects.filter(pk=pk).first()
++    if cert is None:
++        return _error(404, "NOT_FOUND", "证照不存在")
++    if request.method == "GET":
++        return JsonResponse(certificate_json(cert))
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
++
++
++@csrf_exempt
++@_api
++def first_deals(request):
++    user = _auth(request)
++    if request.method == "GET":
++        qs = FirstDeal.objects.all()
++        target_type = request.GET.get("target_type")
++        if target_type:
++            qs = qs.filter(target_type=target_type)
++        target_id = request.GET.get("target_id")
++        if target_id:
++            qs = qs.filter(target_id=_int(target_id, "target_id"))
++        status = request.GET.get("status")
++        if status:
++            qs = qs.filter(status=status)
++        return JsonResponse({"items": [first_deal_json(a) for a in qs]})
++    if request.method == "POST":
++        if user.role not in ("purchaser", "quality"):
++            raise ApiError(403, "FORBIDDEN", "当前角色不能发起首营申请")
++        data = _body(request)
++        target_type = _text(data, "target_type", max_length=20)
++        target_id = _int(data.get("target_id"), "target_id")
++        note = _text(data, "note", required=False, default="", max_length=2000)
++        application = services.initiate_first_deal(user, target_type, target_id, note=note)
++        return JsonResponse(first_deal_json(application), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
++
++
++@csrf_exempt
++@_api
++def first_deal_approve(request, pk):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    application = services.approve_first_deal(user, pk)
++    return JsonResponse(first_deal_json(application))
++
++
++@csrf_exempt
++@_api
++def first_deal_reject(request, pk):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    data = _body(request)
++    reason = _text(data, "reason", required=False, default="", max_length=2000)
++    application = services.reject_first_deal(user, pk, reason=reason)
++    return JsonResponse(first_deal_json(application))
++
++
++@csrf_exempt
++@_api
++def first_deal_resubmit(request, pk):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    data = _body(request)
++    note = None
++    if "note" in data:
++        note = _text(data, "note", required=False, default="", max_length=2000)
++    application = services.resubmit_first_deal(user, pk, note=note)
++    return JsonResponse(first_deal_json(application))
++
++
++@csrf_exempt
++@_api
++def expiry_scan(request):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    return JsonResponse(services.expiry_scan(user))
++
++
++@csrf_exempt
++@_api
++def change_requests(request):
++    user = _auth(request)
++    if request.method == "GET":
++        qs = ChangeRequest.objects.all()
++        target_type = request.GET.get("target_type")
++        if target_type:
++            qs = qs.filter(target_type=target_type)
++        target_id = request.GET.get("target_id")
++        if target_id:
++            qs = qs.filter(target_id=_int(target_id, "target_id"))
++        status = request.GET.get("status")
++        if status:
++            qs = qs.filter(status=status)
++        return JsonResponse({"items": [change_request_json(r) for r in qs]})
++    if request.method == "POST":
++        if user.role not in ("purchaser", "quality"):
++            raise ApiError(403, "FORBIDDEN", "当前角色不能发起变更申请")
++        data = _body(request)
++        target_type = _text(data, "target_type", max_length=20)
++        target_id = _int(data.get("target_id"), "target_id")
++        changes = data.get("changes")
++        reason = _text(data, "reason", required=False, default="", max_length=2000)
++        request_obj = services.create_change_request(
++            user, target_type, target_id, changes, reason=reason
++        )
++        return JsonResponse(change_request_json(request_obj), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
++
++
++@csrf_exempt
++@_api
++def change_request_approve(request, pk):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    request_obj = services.approve_change_request(user, pk)
++    return JsonResponse(change_request_json(request_obj))
++
++
++@csrf_exempt
++@_api
++def change_request_reject(request, pk):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    data = _body(request)
++    reason = _text(data, "reason", required=False, default="", max_length=2000)
++    request_obj = services.reject_change_request(user, pk, reason=reason)
++    return JsonResponse(change_request_json(request_obj))
++
++
++@csrf_exempt
++@_api
++def archives(request):
++    _auth(request)
++    if request.method != "GET":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
++    qs = ArchiveVersion.objects.all()
++    target_type = request.GET.get("target_type")
++    if target_type:
++        qs = qs.filter(target_type=target_type)
++    target_id = request.GET.get("target_id")
++    if target_id:
++        qs = qs.filter(target_id=_int(target_id, "target_id"))
++    return JsonResponse({"items": [archive_json(a) for a in qs]})
++
++
++@csrf_exempt
++@_api
++def archive_restore(request):
++    user = _auth(request)
++    if request.method != "POST":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 POST")
++    data = _body(request)
++    target_type = _text(data, "target_type", max_length=20)
++    target_id = _int(data.get("target_id"), "target_id")
++    version = _int(data.get("version"), "version", positive=True)
++    return JsonResponse(services.restore_archive(user, target_type, target_id, version))
++
++
++@csrf_exempt
++@_api
++def purchase_orders(request):
++    user = _auth(request)
++    if request.method == "GET":
++        return JsonResponse(
++            {"items": [purchase_order_json(o) for o in PurchaseOrder.objects.all()]}
++        )
++    if request.method == "POST":
++        data = _body(request)
++        supplier_id = _int(data.get("supplier_id"), "supplier_id")
++        product_id = _int(data.get("product_id"), "product_id")
++        quantity = _int(data.get("quantity"), "quantity", positive=True)
++        unit_price = _int(data.get("unit_price"), "unit_price", positive=True)
++        order = services.create_purchase_order(
++            user, supplier_id, product_id, quantity, unit_price
++        )
++        return JsonResponse(purchase_order_json(order), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
++
++
++@csrf_exempt
++@_api
++def purchase_order_detail(request, pk):
++    _auth(request)
++    order = PurchaseOrder.objects.filter(pk=pk).first()
++    if order is None:
++        return _error(404, "NOT_FOUND", "采购单不存在")
++    if request.method == "GET":
++        return JsonResponse(purchase_order_json(order))
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
++
++
++@csrf_exempt
++@_api
++def inbounds(request):
++    user = _auth(request)
++    if request.method == "GET":
++        return JsonResponse(
++            {"items": [inbound_json(i) for i in InboundOrder.objects.all()]}
++        )
++    if request.method == "POST":
++        data = _body(request)
++        supplier_id = _int(data.get("supplier_id"), "supplier_id")
++        product_id = _int(data.get("product_id"), "product_id")
++        quantity = _int(data.get("quantity"), "quantity", positive=True)
++        inbound = services.create_inbound(user, supplier_id, product_id, quantity)
++        return JsonResponse(inbound_json(inbound), status=201)
++    return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET/POST")
++
++
++@csrf_exempt
++@_api
++def alerts(request):
++    _auth(request)
++    if request.method != "GET":
++        return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
++    qs = ExpiryAlert.objects.select_related("certificate").all()
++    level = request.GET.get("level")
++    if level:
++        qs = qs.filter(level=level)
++    owner_type = request.GET.get("owner_type")
++    if owner_type:
++        qs = qs.filter(certificate__owner_type=owner_type)
++    owner_id = request.GET.get("owner_id")
++    if owner_id:
++        qs = qs.filter(certificate__owner_id=_int(owner_id, "owner_id"))
++    certificate_id = request.GET.get("certificate_id")
++    if certificate_id:
++        qs = qs.filter(certificate_id=_int(certificate_id, "certificate_id"))
++    return JsonResponse({"items": [alert_json(a) for a in qs]})
++
++
++@csrf_exempt
++@_api
++def audits(request):
++    _auth(request)
++    if request.method != "GET":
+         return _error(405, "METHOD_NOT_ALLOWED", "仅支持 GET")
+-    except ApiError as exc:
+-        return _error(exc.status, exc.error, exc.detail)
++    qs = AuditLog.objects.all()
++    object_type = request.GET.get("object_type")
++    if object_type:
++        qs = qs.filter(object_type=object_type)
++    object_id = request.GET.get("object_id")
++    if object_id:
++        qs = qs.filter(object_id=_int(object_id, "object_id"))
++    action = request.GET.get("action")
++    if action:
++        qs = qs.filter(action=action)
++    return JsonResponse({"items": [audit_json(a) for a in qs]})
+ 
+ 
+ def not_found(request, exception=None):

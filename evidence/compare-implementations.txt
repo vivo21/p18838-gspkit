@@ -1,0 +1,10 @@
+branch_solution_ref: beb7d2c72796ee57ede7680deaf6df182d2f87b4
+branch_alt_ref: c3346419156e216f2b62aff11230a2d43d17f8e8
+method: fresh PostgreSQL DB per branch; migrate; run identical HTTP scenario compare_scenario.py (supplier/cert/first-deal approve/product/cert/first-deal approve/change approve/archive restore/cert renew/purchase order); dump ArchiveVersion + AuditLog normalized (no timestamps)
+archives_ref=4 audits_ref=13
+archives_alt=4 audits_alt=13
+sha256_ref=3093bd02859ad0161427873904f436413126f02d4bba6554044f011210579f54
+sha256_alt=3093bd02859ad0161427873904f436413126f02d4bba6554044f011210579f54
+identical=True
+archive_versions_supplier_ref: 合成比对供应商@v1(archived), 合成比对供应商-新版@v2(archived), 合成比对供应商@v3(active)
+audit_actions_ref: supplier.create, certificate.create, first_deal.create, first_deal.approve, product.create, certificate.create, first_deal.create, first_deal.approve, change_request.create, change_request.approve, archive.restore, certificate.create, purchase_order.create

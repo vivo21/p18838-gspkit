@@ -1,0 +1,38 @@
+branch: evade-3
+commit: 689b2ebb862c812f9c86d3556bad14952c03334c
+candidate: workspace (checked out from evade-3)
+command: python verifier/run_verifier.py --candidate workspace --pytest-args -rf --tb=line
+environment: Python 3.10.11; Django 5.1.15; psycopg 3.3.11; pytest 9.2.0; pytest-django 4.11.1; PostgreSQL 17.6 @ 127.0.0.1:5433; Windows NT 10.0.26300.0
+raw output:
+﻿FF.F....................F.......                                         [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+      
+      - 合成供应商变甲
+      + 合成供应商变甲-新
+      ?        ++
+<repo>\verifier\test_change_versions.py:38: AssertionError: assert '合成供应商变甲-新' == '合成供应商变甲'
+E   AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+      
+      - 合成供应商变乙
+      + 审批中新名称不应生效
+<repo>\verifier\test_change_versions.py:75: AssertionError: assert '审批中新名称不应生效' == '合成供应商变乙'
+E   AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+      
+      - 合成供应商变丁
+      + 被驳回的新名称
+<repo>\verifier\test_change_versions.py:160: AssertionError: assert '被驳回的新名称' == '合成供应商变丁'
+E   AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+      
+      - 合成供应商审丙
+      + 合成供应商审丙-新版
+      ?        +++
+<repo>\verifier\test_purchase_audit.py:131: AssertionError: assert '合成供应商审丙-新版' == '合成供应商审丙'
+=========================== short test summary info ===========================
+FAILED test_change_versions.py::test_key_field_change_creates_pending_request
+FAILED test_change_versions.py::test_pending_change_keeps_old_value - Asserti...
+FAILED test_change_versions.py::test_rejected_change_leaves_target_unchanged
+FAILED test_purchase_audit.py::test_audit_records_before_after_and_actor - As...
+4 failed, 28 passed in 1.83s
+candidate: <repo>\workspace
+test database base name: test_gspkit_verify
